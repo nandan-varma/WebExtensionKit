@@ -2,39 +2,57 @@
 // was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import AppKit
-import WebExtensionKit
-import WebKit
+import WebExtensionHarness
 
 /// `wek`: loads real extensions in WebKit, the way a browser using WebExtensionKit does, and reports what fails.
 let usage = """
-    usage: wek check <store ID | folder | .zip> [--page <path>] [--seconds <n>]
+    usage: wek check <store ID | folder | .zip> [--url <page>]... [--page <path>] [--popup] [--options] [--seconds <n>]
 
-    Downloads (for a store ID), unpacks and patches the extension, grants everything it asks for, loads it
-    after WebKit's 5-second launch window so it gets runtime.onInstalled, and prints a JSON report of what
-    its background (and --page, such as popup.html) threw, rejected or logged as an error.
+    Downloads (for a store ID), unpacks and patches the extension, grants everything it asks for, loads it after
+    WebKit's 5-second launch window so it gets runtime.onInstalled, and prints a JSON report of what it threw,
+    rejected or logged as an error. --url opens a web page in a tab so content scripts run, --page opens one of
+    the extension's own pages (popup.html) in a tab, --popup clicks its toolbar button and --options opens its
+    options page.
+
+    usage: wek apis [--json]
+
+    Loads a survey extension that asks for every permission and reports, from its background, a page and a
+    content script, which of Chrome's API members exist and what a set of harmless calls answer.
     """
 
 let arguments = Array(CommandLine.arguments.dropFirst())
-guard arguments.first == "check", arguments.count >= 2 else {
-    FileHandle.standardError.write(Data((usage + "\n").utf8))
-    exit(arguments.first == "--help" ? 0 : 64)
+func values(_ name: String) -> [String] {
+    arguments.indices.filter { arguments[$0] == name && arguments.indices.contains($0 + 1) }.map { arguments[$0 + 1] }
 }
-let source = arguments[1]
-func option(_ name: String) -> String? {
-    arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+func fail(_ message: String, status: Int32) -> Never {
+    FileHandle.standardError.write(Data((message + "\n").utf8))
+    exit(status)
+}
+func print(json: [String: Any]) throws {
+    let data = try JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+    print(String(decoding: data, as: UTF8.self))
+}
+
+guard let command = arguments.first, command == "apis" || (command == "check" && arguments.count >= 2) else {
+    fail(usage, status: arguments.first == "--help" ? 0 : 64)
 }
 
 let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
 Task { @MainActor in
     do {
-        let report = try await Check(source: source, page: option("--page"),
-                                     seconds: option("--seconds").flatMap(Double.init) ?? 8).run()
-        print(report)
+        if command == "apis" {
+            let survey = try await Apis().run()
+            if arguments.contains("--json") { try print(json: survey.report) } else { print(survey.table) }
+            exit(0)
+        }
+        let check = Check(source: arguments[1], urls: values("--url").compactMap(URL.init(string:)), page: values("--page").first,
+                          popup: arguments.contains("--popup"), options: arguments.contains("--options"),
+                          seconds: values("--seconds").first.flatMap(Double.init) ?? 8)
+        try print(json: await check.run())
         exit(0)
     } catch {
-        FileHandle.standardError.write(Data("wek: \(error.localizedDescription)\n".utf8))
-        exit(1)
+        fail("wek: \(error.localizedDescription)", status: 1)
     }
 }
 app.run()

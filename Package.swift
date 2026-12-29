@@ -10,7 +10,8 @@ let package = Package(
     ],
     targets: [
         .target(name: "WebExtensionKit", resources: [.process("Resources")]),
-        .executableTarget(name: "wek", dependencies: ["WebExtensionKit"]),
-        .testTarget(name: "WebExtensionKitTests", dependencies: ["WebExtensionKit"], resources: [.copy("Fixtures")]),
+        .target(name: "WebExtensionHarness", dependencies: ["WebExtensionKit"], resources: [.process("Resources")]),
+        .executableTarget(name: "wek", dependencies: ["WebExtensionHarness"]),
+        .testTarget(name: "WebExtensionKitTests", dependencies: ["WebExtensionKit", "WebExtensionHarness"]),
     ]
 )

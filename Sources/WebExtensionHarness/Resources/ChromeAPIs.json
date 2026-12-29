@@ -1,0 +1,2394 @@
+{
+ "accessibilityFeatures": {
+  "permission": "accessibilityFeatures.modify",
+  "apps": false,
+  "platforms": [
+   "chromeos",
+   "linux",
+   "mac",
+   "win"
+  ],
+  "functions": [],
+  "events": [],
+  "properties": [
+   "animationPolicy",
+   "autoclick",
+   "caretHighlight",
+   "cursorColor",
+   "cursorHighlight",
+   "dictation",
+   "dockedMagnifier",
+   "focusHighlight",
+   "highContrast",
+   "largeCursor",
+   "screenMagnifier",
+   "selectToSpeak",
+   "spokenFeedback",
+   "stickyKeys",
+   "switchAccess",
+   "virtualKeyboard"
+  ],
+  "onMac": true
+ },
+ "action": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "disable",
+   "enable",
+   "getBadgeBackgroundColor",
+   "getBadgeText",
+   "getBadgeTextColor",
+   "getPopup",
+   "getTitle",
+   "getUserSettings",
+   "isEnabled",
+   "openPopup",
+   "setBadgeBackgroundColor",
+   "setBadgeText",
+   "setBadgeTextColor",
+   "setIcon",
+   "setPopup",
+   "setTitle"
+  ],
+  "events": [
+   "onClicked",
+   "onUserSettingsChanged"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "alarms": {
+  "permission": "alarms",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "clear",
+   "clearAll",
+   "create",
+   "get",
+   "getAll"
+  ],
+  "events": [
+   "onAlarm"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "app": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "getDetails",
+   "getIsInstalled",
+   "installState",
+   "runningState"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "app.runtime": {
+  "permission": null,
+  "apps": true,
+  "platforms": [
+   "chromeos",
+   "linux",
+   "mac",
+   "win"
+  ],
+  "functions": [],
+  "events": [
+   "onEmbedRequested",
+   "onLaunched",
+   "onRestarted"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "app.window": {
+  "permission": null,
+  "apps": true,
+  "platforms": [
+   "chromeos",
+   "linux",
+   "mac",
+   "win"
+  ],
+  "functions": [
+   "canSetVisibleOnAllWorkspaces",
+   "create",
+   "current",
+   "get",
+   "getAll"
+  ],
+  "events": [
+   "onBoundsChanged",
+   "onClosed",
+   "onFullscreened",
+   "onMaximized",
+   "onMinimized",
+   "onRestored"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "appviewTag": {
+  "permission": "appview",
+  "apps": true,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "connect"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": false
+ },
+ "audio": {
+  "permission": "audio",
+  "apps": false,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "getDevices",
+   "getMute",
+   "setActiveDevices",
+   "setMute",
+   "setProperties"
+  ],
+  "events": [
+   "onDeviceListChanged",
+   "onLevelChanged",
+   "onMuteChanged"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "bluetooth": {
+  "permission": null,
+  "apps": true,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "getAdapterState",
+   "getDevice",
+   "getDevices",
+   "startDiscovery",
+   "stopDiscovery"
+  ],
+  "events": [
+   "onAdapterStateChanged",
+   "onDeviceAdded",
+   "onDeviceChanged",
+   "onDeviceRemoved"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "bluetoothLowEnergy": {
+  "permission": null,
+  "apps": true,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "connect",
+   "createCharacteristic",
+   "createDescriptor",
+   "createService",
+   "disconnect",
+   "getCharacteristic",
+   "getCharacteristics",
+   "getDescriptor",
+   "getDescriptors",
+   "getIncludedServices",
+   "getService",
+   "getServices",
+   "notifyCharacteristicValueChanged",
+   "readCharacteristicValue",
+   "readDescriptorValue",
+   "registerAdvertisement",
+   "registerService",
+   "removeService",
+   "resetAdvertising",
+   "sendRequestResponse",
+   "setAdvertisingInterval",
+   "startCharacteristicNotifications",
+   "stopCharacteristicNotifications",
+   "unregisterAdvertisement",
+   "unregisterService",
+   "writeCharacteristicValue",
+   "writeDescriptorValue"
+  ],
+  "events": [
+   "onCharacteristicReadRequest",
+   "onCharacteristicValueChanged",
+   "onCharacteristicWriteRequest",
+   "onDescriptorReadRequest",
+   "onDescriptorValueChanged",
+   "onDescriptorWriteRequest",
+   "onServiceAdded",
+   "onServiceChanged",
+   "onServiceRemoved"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "bluetoothSocket": {
+  "permission": null,
+  "apps": true,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "close",
+   "connect",
+   "create",
+   "disconnect",
+   "getInfo",
+   "getSockets",
+   "listenUsingL2cap",
+   "listenUsingRfcomm",
+   "send",
+   "setPaused",
+   "update"
+  ],
+  "events": [
+   "onAccept",
+   "onAcceptError",
+   "onReceive",
+   "onReceiveError"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "bookmarks": {
+  "permission": "bookmarks",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "create",
+   "get",
+   "getChildren",
+   "getRecent",
+   "getSubTree",
+   "getTree",
+   "move",
+   "remove",
+   "removeTree",
+   "search",
+   "update"
+  ],
+  "events": [
+   "onChanged",
+   "onChildrenReordered",
+   "onCreated",
+   "onImportBegan",
+   "onImportEnded",
+   "onMoved",
+   "onRemoved"
+  ],
+  "properties": [
+   "MAX_SUSTAINED_WRITE_OPERATIONS_PER_MINUTE",
+   "MAX_WRITE_OPERATIONS_PER_HOUR",
+   "ROOT_NODE_ID"
+  ],
+  "onMac": true
+ },
+ "browser": {
+  "permission": "browser",
+  "apps": true,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "openTab"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": false
+ },
+ "browserAction": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "disable",
+   "enable",
+   "getBadgeBackgroundColor",
+   "getBadgeText",
+   "getPopup",
+   "getTitle",
+   "setBadgeBackgroundColor",
+   "setBadgeText",
+   "setIcon",
+   "setPopup",
+   "setTitle"
+  ],
+  "events": [
+   "onClicked"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "browsingData": {
+  "permission": "browsingData",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "remove",
+   "removeAppcache",
+   "removeCache",
+   "removeCacheStorage",
+   "removeCookies",
+   "removeDownloads",
+   "removeFileSystems",
+   "removeFormData",
+   "removeHistory",
+   "removeIndexedDB",
+   "removeLocalStorage",
+   "removePasswords",
+   "removePluginData",
+   "removeServiceWorkers",
+   "removeWebSQL",
+   "settings"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "certificateProvider": {
+  "permission": "certificateProvider",
+  "apps": false,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "reportSignature",
+   "requestPin",
+   "setCertificates",
+   "stopPinRequest"
+  ],
+  "events": [
+   "onCertificatesRequested",
+   "onCertificatesUpdateRequested",
+   "onSignDigestRequested",
+   "onSignatureRequested"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "chrome_url_overrides": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "clipboard": {
+  "permission": "clipboard",
+  "apps": true,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "setImageData"
+  ],
+  "events": [
+   "onClipboardDataChanged"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "commands": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "getAll"
+  ],
+  "events": [
+   "onCommand"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "contentScripts": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "contentSettings": {
+  "permission": "contentSettings",
+  "apps": false,
+  "platforms": [],
+  "functions": [],
+  "events": [],
+  "properties": [
+   "autoVerify",
+   "automaticDownloads",
+   "camera",
+   "clipboard",
+   "cookies",
+   "fullscreen",
+   "images",
+   "javascript",
+   "location",
+   "microphone",
+   "mouselock",
+   "notifications",
+   "plugins",
+   "popups",
+   "unsandboxedPlugins"
+  ],
+  "onMac": true
+ },
+ "contextMenus": {
+  "permission": "contextMenus",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "create",
+   "remove",
+   "removeAll",
+   "update"
+  ],
+  "events": [
+   "onClicked"
+  ],
+  "properties": [
+   "ACTION_MENU_TOP_LEVEL_LIMIT"
+  ],
+  "onMac": true
+ },
+ "cookies": {
+  "permission": "cookies",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "get",
+   "getAll",
+   "getAllCookieStores",
+   "getPartitionKey",
+   "remove",
+   "set"
+  ],
+  "events": [
+   "onChanged"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "crossOriginIsolation": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "attach",
+   "detach",
+   "getTargets",
+   "sendCommand"
+  ],
+  "events": [
+   "onDetach",
+   "onEvent"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "declarativeContent": {
+  "permission": "declarativeContent",
+  "apps": false,
+  "platforms": [],
+  "functions": [],
+  "events": [
+   "onPageChanged"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "declarativeNetRequest": {
+  "permission": "declarativeNetRequest",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "getAvailableStaticRuleCount",
+   "getDisabledRuleIds",
+   "getDynamicRules",
+   "getEnabledRulesets",
+   "getMatchedRules",
+   "getSessionRules",
+   "isRegexSupported",
+   "setExtensionActionOptions",
+   "testMatchOutcome",
+   "updateDynamicRules",
+   "updateEnabledRulesets",
+   "updateSessionRules",
+   "updateStaticRules"
+  ],
+  "events": [
+   "onRuleMatchedDebug"
+  ],
+  "properties": [
+   "DYNAMIC_RULESET_ID",
+   "GETMATCHEDRULES_QUOTA_INTERVAL",
+   "GUARANTEED_MINIMUM_STATIC_RULES",
+   "MAX_GETMATCHEDRULES_CALLS_PER_INTERVAL",
+   "MAX_NUMBER_OF_DYNAMIC_RULES",
+   "MAX_NUMBER_OF_ENABLED_STATIC_RULESETS",
+   "MAX_NUMBER_OF_REGEX_RULES",
+   "MAX_NUMBER_OF_SESSION_RULES",
+   "MAX_NUMBER_OF_STATIC_RULESETS",
+   "MAX_NUMBER_OF_UNSAFE_DYNAMIC_RULES",
+   "MAX_NUMBER_OF_UNSAFE_SESSION_RULES",
+   "SESSION_RULESET_ID"
+  ],
+  "onMac": true
+ },
+ "declarativeWebRequest": {
+  "permission": "declarativeWebRequest",
+  "apps": false,
+  "platforms": [
+   "chromeos",
+   "linux",
+   "mac",
+   "win"
+  ],
+  "functions": [],
+  "events": [
+   "onMessage",
+   "onRequest"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "desktopCapture": {
+  "permission": "desktopCapture",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "cancelChooseDesktopMedia",
+   "chooseDesktopMedia"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "devtools.inspectedWindow": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "getResources",
+   "reload"
+  ],
+  "events": [
+   "onResourceAdded",
+   "onResourceContentCommitted"
+  ],
+  "properties": [
+   "tabId"
+  ],
+  "onMac": true
+ },
+ "devtools.network": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "getHAR"
+  ],
+  "events": [
+   "onNavigated",
+   "onRequestFinished"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "devtools.panels": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "create",
+   "openResource",
+   "setOpenResourceHandler",
+   "setThemeChangeHandler"
+  ],
+  "events": [],
+  "properties": [
+   "elements",
+   "sources",
+   "themeName"
+  ],
+  "onMac": true
+ },
+ "devtools.performance": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [],
+  "events": [
+   "onProfilingStarted",
+   "onProfilingStopped"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "devtools.recorder": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "createView",
+   "registerRecorderExtensionPlugin"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "diagnostics": {
+  "permission": "diagnostics",
+  "apps": true,
+  "platforms": [],
+  "functions": [
+   "sendPacket"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": false
+ },
+ "dns": {
+  "permission": "dns",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "resolve"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "documentScan": {
+  "permission": "documentScan",
+  "apps": false,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "cancelScan",
+   "closeScanner",
+   "getOptionGroups",
+   "getScannerList",
+   "openScanner",
+   "readScanData",
+   "scan",
+   "setOptions",
+   "startScan"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": false
+ },
+ "dom": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "openOrClosedShadowRoot"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "downloads": {
+  "permission": "downloads",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "acceptDanger",
+   "cancel",
+   "download",
+   "erase",
+   "getFileIcon",
+   "open",
+   "pause",
+   "removeFile",
+   "resume",
+   "search",
+   "setShelfEnabled",
+   "setUiOptions",
+   "show",
+   "showDefaultFolder"
+  ],
+  "events": [
+   "onChanged",
+   "onCreated",
+   "onDeterminingFilename",
+   "onErased"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "enterprise.deviceAttributes": {
+  "permission": "enterprise.deviceAttributes",
+  "apps": false,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "getDeviceAnnotatedLocation",
+   "getDeviceAssetId",
+   "getDeviceHostname",
+   "getDeviceSerialNumber",
+   "getDirectoryDeviceId"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": false
+ },
+ "enterprise.hardwarePlatform": {
+  "permission": "enterprise.hardwarePlatform",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "getHardwarePlatformInfo"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "enterprise.kioskInput": {
+  "permission": "enterprise.kioskInput",
+  "apps": false,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "setCurrentInputMethod"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": false
+ },
+ "enterprise.login": {
+  "permission": "enterprise.login",
+  "apps": false,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "exitCurrentManagedGuestSession"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": false
+ },
+ "enterprise.networkingAttributes": {
+  "permission": "enterprise.networkingAttributes",
+  "apps": false,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "getNetworkDetails"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": false
+ },
+ "enterprise.platformKeys": {
+  "permission": "enterprise.platformKeys",
+  "apps": false,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "challengeKey",
+   "challengeMachineKey",
+   "challengeUserKey",
+   "getCertificates",
+   "getTokens",
+   "importCertificate",
+   "removeCertificate"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": false
+ },
+ "events": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "extension": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "getBackgroundPage",
+   "getExtensionTabs",
+   "getURL",
+   "getViews",
+   "isAllowedFileSchemeAccess",
+   "isAllowedIncognitoAccess",
+   "sendRequest",
+   "setUpdateUrlData"
+  ],
+  "events": [
+   "onRequest",
+   "onRequestExternal"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "extensionTypes": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "fileBrowserHandler": {
+  "permission": "fileBrowserHandler",
+  "apps": false,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [],
+  "events": [
+   "onExecute"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "fileHandlers": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "fileSystem": {
+  "permission": "fileSystem",
+  "apps": true,
+  "platforms": [
+   "chromeos",
+   "linux",
+   "mac",
+   "win"
+  ],
+  "functions": [
+   "chooseEntry",
+   "getDisplayPath",
+   "getVolumeList",
+   "getWritableEntry",
+   "isRestorable",
+   "isWritableEntry",
+   "requestFileSystem",
+   "restoreEntry",
+   "retainEntry"
+  ],
+  "events": [
+   "onVolumeListChanged"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "fileSystemProvider": {
+  "permission": "fileSystemProvider",
+  "apps": false,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "get",
+   "getAll",
+   "mount",
+   "notify",
+   "unmount"
+  ],
+  "events": [
+   "onAbortRequested",
+   "onAddWatcherRequested",
+   "onCloseFileRequested",
+   "onConfigureRequested",
+   "onCopyEntryRequested",
+   "onCreateDirectoryRequested",
+   "onCreateFileRequested",
+   "onDeleteEntryRequested",
+   "onExecuteActionRequested",
+   "onGetActionsRequested",
+   "onGetMetadataRequested",
+   "onMountRequested",
+   "onMoveEntryRequested",
+   "onOpenFileRequested",
+   "onReadDirectoryRequested",
+   "onReadFileRequested",
+   "onRemoveWatcherRequested",
+   "onTruncateRequested",
+   "onUnmountRequested",
+   "onWriteFileRequested"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "fontSettings": {
+  "permission": "fontSettings",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "clearDefaultFixedFontSize",
+   "clearDefaultFontSize",
+   "clearFont",
+   "clearMinimumFontSize",
+   "getDefaultFixedFontSize",
+   "getDefaultFontSize",
+   "getFont",
+   "getFontList",
+   "getMinimumFontSize",
+   "setDefaultFixedFontSize",
+   "setDefaultFontSize",
+   "setFont",
+   "setMinimumFontSize"
+  ],
+  "events": [
+   "onDefaultFixedFontSizeChanged",
+   "onDefaultFontSizeChanged",
+   "onFontChanged",
+   "onMinimumFontSizeChanged"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "gcm": {
+  "permission": "gcm",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "register",
+   "send",
+   "unregister"
+  ],
+  "events": [
+   "onMessage",
+   "onMessagesDeleted",
+   "onSendError"
+  ],
+  "properties": [
+   "MAX_MESSAGE_SIZE"
+  ],
+  "onMac": true
+ },
+ "hid": {
+  "permission": "hid",
+  "apps": true,
+  "platforms": [
+   "chromeos",
+   "linux",
+   "mac",
+   "win"
+  ],
+  "functions": [
+   "connect",
+   "disconnect",
+   "getDevices",
+   "receive",
+   "receiveFeatureReport",
+   "send",
+   "sendFeatureReport"
+  ],
+  "events": [
+   "onDeviceAdded",
+   "onDeviceRemoved"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "history": {
+  "permission": "history",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "addUrl",
+   "deleteAll",
+   "deleteRange",
+   "deleteUrl",
+   "getVisits",
+   "search"
+  ],
+  "events": [
+   "onVisitRemoved",
+   "onVisited"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "i18n": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "detectLanguage",
+   "getAcceptLanguages",
+   "getMessage",
+   "getUILanguage"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "identity": {
+  "permission": "identity",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "clearAllCachedAuthTokens",
+   "getAccounts",
+   "getAuthToken",
+   "getProfileUserInfo",
+   "getRedirectURL",
+   "launchWebAuthFlow",
+   "removeCachedAuthToken"
+  ],
+  "events": [
+   "onSignInChanged"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "idle": {
+  "permission": "idle",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "getAutoLockDelay",
+   "queryState",
+   "setDetectionInterval"
+  ],
+  "events": [
+   "onStateChanged"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "incognito": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "input.ime": {
+  "permission": "input",
+  "apps": false,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "clearComposition",
+   "commitText",
+   "deleteSurroundingText",
+   "hideInputView",
+   "keyEventHandled",
+   "sendKeyEvents",
+   "setAssistiveWindowButtonHighlighted",
+   "setAssistiveWindowProperties",
+   "setCandidateWindowProperties",
+   "setCandidates",
+   "setComposition",
+   "setCursorPosition",
+   "setMenuItems",
+   "updateMenuItems"
+  ],
+  "events": [
+   "onActivate",
+   "onAssistiveWindowButtonClicked",
+   "onBlur",
+   "onCandidateClicked",
+   "onDeactivated",
+   "onFocus",
+   "onInputContextUpdate",
+   "onKeyEvent",
+   "onMenuItemActivated",
+   "onReset",
+   "onSurroundingTextChanged"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "instanceID": {
+  "permission": "gcm",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "deleteID",
+   "deleteToken",
+   "getCreationTime",
+   "getID",
+   "getToken"
+  ],
+  "events": [
+   "onTokenRefresh"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "loginState": {
+  "permission": "loginState",
+  "apps": false,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "getProfileType",
+   "getSessionState"
+  ],
+  "events": [
+   "onSessionStateChanged"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "management": {
+  "permission": "management",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "createAppShortcut",
+   "generateAppForLink",
+   "get",
+   "getAll",
+   "getPermissionWarningsById",
+   "getPermissionWarningsByManifest",
+   "getSelf",
+   "installReplacementWebApp",
+   "launchApp",
+   "setEnabled",
+   "setLaunchType",
+   "uninstall",
+   "uninstallSelf"
+  ],
+  "events": [
+   "onDisabled",
+   "onEnabled",
+   "onInstalled",
+   "onUninstalled"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "mdns": {
+  "permission": "mdns",
+  "apps": true,
+  "platforms": [
+   "chromeos",
+   "linux",
+   "mac",
+   "win"
+  ],
+  "functions": [
+   "forceDiscovery"
+  ],
+  "events": [
+   "onServiceList"
+  ],
+  "properties": [
+   "MAX_SERVICE_INSTANCES_PER_EVENT"
+  ],
+  "onMac": false
+ },
+ "mediaGalleries": {
+  "permission": "mediaGalleries",
+  "apps": true,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "addGalleryWatch",
+   "addUserSelectedFolder",
+   "getMediaFileSystemMetadata",
+   "getMediaFileSystems",
+   "getMetadata",
+   "removeGalleryWatch"
+  ],
+  "events": [
+   "onGalleryChanged"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "mimeHandler": {
+  "permission": null,
+  "apps": false,
+  "platforms": [
+   "chromeos",
+   "linux",
+   "mac",
+   "win"
+  ],
+  "functions": [
+   "abortAndFallbackToNativeHandler",
+   "getMimeHandlerOptions",
+   "getStreamInfo",
+   "setMimeHandlerOptions"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "networking.onc": {
+  "permission": "networking.onc",
+  "apps": true,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "createNetwork",
+   "disableNetworkType",
+   "enableNetworkType",
+   "forgetNetwork",
+   "getCaptivePortalStatus",
+   "getDeviceStates",
+   "getGlobalPolicy",
+   "getManagedProperties",
+   "getNetworks",
+   "getProperties",
+   "getState",
+   "requestNetworkScan",
+   "setProperties",
+   "startConnect",
+   "startDisconnect"
+  ],
+  "events": [
+   "onDeviceStateListChanged",
+   "onNetworkListChanged",
+   "onNetworksChanged",
+   "onPortalDetectionCompleted"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "notifications": {
+  "permission": "notifications",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "clear",
+   "create",
+   "getAll",
+   "getPermissionLevel",
+   "update"
+  ],
+  "events": [
+   "onButtonClicked",
+   "onClicked",
+   "onClosed",
+   "onPermissionLevelChanged",
+   "onShowSettings"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "oauth2": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "offscreen": {
+  "permission": "offscreen",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "closeDocument",
+   "createDocument",
+   "hasDocument"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "omnibox": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "setDefaultSuggestion"
+  ],
+  "events": [
+   "onDeleteSuggestion",
+   "onInputCancelled",
+   "onInputChanged",
+   "onInputEntered",
+   "onInputStarted"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "pageAction": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "getPopup",
+   "getTitle",
+   "hide",
+   "setIcon",
+   "setPopup",
+   "setTitle",
+   "show"
+  ],
+  "events": [
+   "onClicked"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "pageCapture": {
+  "permission": "pageCapture",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "saveAsMHTML"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "permissions": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "addHostAccessRequest",
+   "contains",
+   "getAll",
+   "remove",
+   "removeHostAccessRequest",
+   "request"
+  ],
+  "events": [
+   "onAdded",
+   "onRemoved"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "platformKeys": {
+  "permission": "platformKeys",
+  "apps": false,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "getKeyPair",
+   "getKeyPairBySpki",
+   "selectClientCertificates",
+   "subtleCrypto",
+   "verifyTLSServerCertificate"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": false
+ },
+ "power": {
+  "permission": "power",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "releaseKeepAwake",
+   "reportActivity",
+   "requestKeepAwake"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "printerProvider": {
+  "permission": "printerProvider",
+  "apps": false,
+  "platforms": [
+   "chromeos",
+   "linux",
+   "mac",
+   "win"
+  ],
+  "functions": [],
+  "events": [
+   "onGetCapabilityRequested",
+   "onGetPrintersRequested",
+   "onGetUsbPrinterInfoRequested",
+   "onPrintRequested"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "printing": {
+  "permission": "printing",
+  "apps": false,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "cancelJob",
+   "getJobStatus",
+   "getPrinterInfo",
+   "getPrinters",
+   "submitJob"
+  ],
+  "events": [
+   "onJobStatusChanged"
+  ],
+  "properties": [
+   "MAX_GET_PRINTER_INFO_CALLS_PER_MINUTE",
+   "MAX_SUBMIT_JOB_CALLS_PER_MINUTE"
+  ],
+  "onMac": false
+ },
+ "printingMetrics": {
+  "permission": "printingMetrics",
+  "apps": false,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "getPrintJobs"
+  ],
+  "events": [
+   "onPrintJobFinished"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "privacy": {
+  "permission": "privacy",
+  "apps": false,
+  "platforms": [],
+  "functions": [],
+  "events": [],
+  "properties": [
+   "network",
+   "services",
+   "websites"
+  ],
+  "onMac": true
+ },
+ "processes": {
+  "permission": "processes",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "getProcessIdForTab",
+   "getProcessInfo",
+   "terminate"
+  ],
+  "events": [
+   "onCreated",
+   "onExited",
+   "onUnresponsive",
+   "onUpdated",
+   "onUpdatedWithMemory"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "protocolHandlers": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "proxy": {
+  "permission": "proxy",
+  "apps": false,
+  "platforms": [],
+  "functions": [],
+  "events": [
+   "onProxyError"
+  ],
+  "properties": [
+   "settings"
+  ],
+  "onMac": true
+ },
+ "publicSuffix": {
+  "permission": "publicSuffix",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "getDomain",
+   "getKnownSuffix",
+   "isKnownSuffix"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "readingList": {
+  "permission": "readingList",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "addEntry",
+   "query",
+   "removeEntry",
+   "updateEntry"
+  ],
+  "events": [
+   "onEntryAdded",
+   "onEntryRemoved",
+   "onEntryUpdated"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "runtime": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "connect",
+   "connectNative",
+   "getBackgroundPage",
+   "getContexts",
+   "getManifest",
+   "getPackageDirectoryEntry",
+   "getPlatformInfo",
+   "getURL",
+   "getVersion",
+   "openOptionsPage",
+   "reload",
+   "requestUpdateCheck",
+   "restart",
+   "restartAfterDelay",
+   "sendMessage",
+   "sendNativeMessage",
+   "setUninstallURL"
+  ],
+  "events": [
+   "onBrowserUpdateAvailable",
+   "onConnect",
+   "onConnectExternal",
+   "onConnectNative",
+   "onEnabled",
+   "onExtensionLoaded",
+   "onInstalled",
+   "onMessage",
+   "onMessageExternal",
+   "onRestartRequired",
+   "onStartup",
+   "onSuspend",
+   "onSuspendCanceled",
+   "onUpdateAvailable",
+   "onUserScriptConnect",
+   "onUserScriptMessage"
+  ],
+  "properties": [
+   "id"
+  ],
+  "onMac": true
+ },
+ "scripting": {
+  "permission": "scripting",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "executeScript",
+   "getRegisteredContentScripts",
+   "insertCSS",
+   "registerContentScripts",
+   "removeCSS",
+   "unregisterContentScripts",
+   "updateContentScripts"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "search": {
+  "permission": "search",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "query"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "serial": {
+  "permission": "serial",
+  "apps": true,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "clearBreak",
+   "connect",
+   "disconnect",
+   "flush",
+   "getConnections",
+   "getControlSignals",
+   "getDevices",
+   "getInfo",
+   "send",
+   "setBreak",
+   "setControlSignals",
+   "setPaused",
+   "update"
+  ],
+  "events": [
+   "onReceive",
+   "onReceiveError"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "sessions": {
+  "permission": "sessions",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "getDevices",
+   "getRecentlyClosed",
+   "restore"
+  ],
+  "events": [
+   "onChanged"
+  ],
+  "properties": [
+   "MAX_SESSION_RESULTS"
+  ],
+  "onMac": true
+ },
+ "sharedModule": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "sidePanel": {
+  "permission": "sidePanel",
+  "apps": false,
+  "platforms": [
+   "chromeos",
+   "desktop_android",
+   "linux",
+   "mac",
+   "win"
+  ],
+  "functions": [
+   "close",
+   "getLayout",
+   "getOptions",
+   "getPanelBehavior",
+   "open",
+   "setOptions",
+   "setPanelBehavior"
+  ],
+  "events": [
+   "onClosed",
+   "onOpened"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "socket": {
+  "permission": "socket",
+  "apps": true,
+  "platforms": [
+   "chromeos",
+   "linux",
+   "mac",
+   "win"
+  ],
+  "functions": [
+   "accept",
+   "bind",
+   "connect",
+   "create",
+   "destroy",
+   "disconnect",
+   "getInfo",
+   "getJoinedGroups",
+   "getNetworkList",
+   "joinGroup",
+   "leaveGroup",
+   "listen",
+   "read",
+   "recvFrom",
+   "secure",
+   "sendTo",
+   "setKeepAlive",
+   "setMulticastLoopbackMode",
+   "setMulticastTimeToLive",
+   "setNoDelay",
+   "write"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": false
+ },
+ "sockets.tcp": {
+  "permission": null,
+  "apps": true,
+  "platforms": [
+   "chromeos",
+   "linux",
+   "mac",
+   "win"
+  ],
+  "functions": [
+   "close",
+   "connect",
+   "create",
+   "disconnect",
+   "getInfo",
+   "getSockets",
+   "secure",
+   "send",
+   "setKeepAlive",
+   "setNoDelay",
+   "setPaused",
+   "update"
+  ],
+  "events": [
+   "onReceive",
+   "onReceiveError"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "sockets.tcpServer": {
+  "permission": null,
+  "apps": true,
+  "platforms": [
+   "chromeos",
+   "linux",
+   "mac",
+   "win"
+  ],
+  "functions": [
+   "close",
+   "create",
+   "disconnect",
+   "getInfo",
+   "getSockets",
+   "listen",
+   "setPaused",
+   "update"
+  ],
+  "events": [
+   "onAccept",
+   "onAcceptError"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "sockets.udp": {
+  "permission": null,
+  "apps": true,
+  "platforms": [
+   "chromeos",
+   "linux",
+   "mac",
+   "win"
+  ],
+  "functions": [
+   "bind",
+   "close",
+   "create",
+   "getInfo",
+   "getJoinedGroups",
+   "getSockets",
+   "joinGroup",
+   "leaveGroup",
+   "send",
+   "setBroadcast",
+   "setMulticastLoopbackMode",
+   "setMulticastTimeToLive",
+   "setPaused",
+   "update"
+  ],
+  "events": [
+   "onReceive",
+   "onReceiveError"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "storage": {
+  "permission": "storage",
+  "apps": false,
+  "platforms": [],
+  "functions": [],
+  "events": [
+   "onChanged"
+  ],
+  "properties": [
+   "local",
+   "managed",
+   "session",
+   "sync"
+  ],
+  "onMac": true
+ },
+ "syncFileSystem": {
+  "permission": "syncFileSystem",
+  "apps": true,
+  "platforms": [],
+  "functions": [
+   "getConflictResolutionPolicy",
+   "getFileStatus",
+   "getFileStatuses",
+   "getServiceStatus",
+   "getUsageAndQuota",
+   "requestFileSystem",
+   "setConflictResolutionPolicy"
+  ],
+  "events": [
+   "onFileStatusChanged",
+   "onServiceStatusChanged"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "system.cpu": {
+  "permission": "system.cpu",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "getInfo"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "system.display": {
+  "permission": "system.display",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "clearTouchCalibration",
+   "completeCustomTouchCalibration",
+   "enableUnifiedDesktop",
+   "getDisplayLayout",
+   "getInfo",
+   "overscanCalibrationAdjust",
+   "overscanCalibrationComplete",
+   "overscanCalibrationReset",
+   "overscanCalibrationStart",
+   "setDisplayLayout",
+   "setDisplayProperties",
+   "setMirrorMode",
+   "showNativeTouchCalibration",
+   "startCustomTouchCalibration"
+  ],
+  "events": [
+   "onDisplayChanged"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "system.memory": {
+  "permission": "system.memory",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "getInfo"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "system.network": {
+  "permission": "system.network",
+  "apps": true,
+  "platforms": [],
+  "functions": [
+   "getNetworkInterfaces"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": false
+ },
+ "system.storage": {
+  "permission": "system.storage",
+  "apps": false,
+  "platforms": [
+   "chromeos",
+   "linux",
+   "mac",
+   "win"
+  ],
+  "functions": [
+   "ejectDevice",
+   "getAvailableCapacity",
+   "getInfo"
+  ],
+  "events": [
+   "onAttached",
+   "onDetached"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "systemLog": {
+  "permission": "systemLog",
+  "apps": false,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "add"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": false
+ },
+ "tabCapture": {
+  "permission": "tabCapture",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "capture",
+   "getCapturedTabs",
+   "getMediaStreamId"
+  ],
+  "events": [
+   "onStatusChanged"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "tabGroups": {
+  "permission": "tabGroups",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "get",
+   "move",
+   "query",
+   "update"
+  ],
+  "events": [
+   "onCreated",
+   "onMoved",
+   "onRemoved",
+   "onUpdated"
+  ],
+  "properties": [
+   "TAB_GROUP_ID_NONE"
+  ],
+  "onMac": true
+ },
+ "tabs": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "captureVisibleTab",
+   "connect",
+   "create",
+   "createSplit",
+   "detectLanguage",
+   "discard",
+   "duplicate",
+   "executeScript",
+   "get",
+   "getAllInWindow",
+   "getCurrent",
+   "getSelected",
+   "getZoom",
+   "getZoomSettings",
+   "goBack",
+   "goForward",
+   "group",
+   "highlight",
+   "insertCSS",
+   "move",
+   "query",
+   "reload",
+   "remove",
+   "removeCSS",
+   "sendMessage",
+   "sendRequest",
+   "setZoom",
+   "setZoomSettings",
+   "ungroup",
+   "unsplit",
+   "update"
+  ],
+  "events": [
+   "onActivated",
+   "onActiveChanged",
+   "onAttached",
+   "onCreated",
+   "onDetached",
+   "onHighlightChanged",
+   "onHighlighted",
+   "onMoved",
+   "onRemoved",
+   "onReplaced",
+   "onSelectionChanged",
+   "onUpdated",
+   "onZoomChange"
+  ],
+  "properties": [
+   "MAX_CAPTURE_VISIBLE_TAB_CALLS_PER_SECOND",
+   "SPLIT_VIEW_ID_NONE",
+   "TAB_ID_NONE",
+   "TAB_INDEX_NONE"
+  ],
+  "onMac": true
+ },
+ "topSites": {
+  "permission": "topSites",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "get"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "tts": {
+  "permission": "tts",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "getVoices",
+   "isSpeaking",
+   "pause",
+   "resume",
+   "speak",
+   "stop"
+  ],
+  "events": [
+   "onVoicesChanged"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "ttsEngine": {
+  "permission": "ttsEngine",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "updateLanguage",
+   "updateVoices"
+  ],
+  "events": [
+   "onInstallLanguageRequest",
+   "onLanguageStatusRequest",
+   "onPause",
+   "onResume",
+   "onSpeak",
+   "onSpeakWithAudioStream",
+   "onStop",
+   "onUninstallLanguageRequest"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "types": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "usb": {
+  "permission": "usb",
+  "apps": true,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "bulkTransfer",
+   "claimInterface",
+   "closeDevice",
+   "controlTransfer",
+   "findDevices",
+   "getConfiguration",
+   "getConfigurations",
+   "getDevices",
+   "getUserSelectedDevices",
+   "interruptTransfer",
+   "isochronousTransfer",
+   "listInterfaces",
+   "openDevice",
+   "releaseInterface",
+   "requestAccess",
+   "resetDevice",
+   "setConfiguration",
+   "setInterfaceAlternateSetting"
+  ],
+  "events": [
+   "onDeviceAdded",
+   "onDeviceRemoved"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "userScripts": {
+  "permission": "userScripts",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "configureWorld",
+   "execute",
+   "getScripts",
+   "getWorldConfigurations",
+   "register",
+   "resetWorldConfiguration",
+   "unregister",
+   "update"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "virtualKeyboard": {
+  "permission": "virtualKeyboard",
+  "apps": true,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "restrictFeatures"
+  ],
+  "events": [],
+  "properties": [],
+  "onMac": false
+ },
+ "vpnProvider": {
+  "permission": "vpnProvider",
+  "apps": false,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "createConfig",
+   "destroyConfig",
+   "notifyConnectionStateChanged",
+   "sendPacket",
+   "setParameters"
+  ],
+  "events": [
+   "onConfigCreated",
+   "onConfigRemoved",
+   "onPacketReceived",
+   "onPlatformMessage",
+   "onUIEvent"
+  ],
+  "properties": [],
+  "onMac": false
+ },
+ "webAccessibleResources": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [],
+  "events": [],
+  "properties": [],
+  "onMac": true
+ },
+ "webAuthenticationProxy": {
+  "permission": "webAuthenticationProxy",
+  "apps": false,
+  "platforms": [
+   "linux",
+   "mac",
+   "win"
+  ],
+  "functions": [
+   "attach",
+   "completeCreateRequest",
+   "completeGetRequest",
+   "completeIsUvpaaRequest",
+   "detach"
+  ],
+  "events": [
+   "onCreateRequest",
+   "onGetRequest",
+   "onIsUvpaaRequest",
+   "onRemoteSessionStateChange",
+   "onRequestCanceled"
+  ],
+  "properties": [],
+  "onMac": true
+ },
+ "webNavigation": {
+  "permission": "webNavigation",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "getAllFrames",
+   "getFrame"
+  ],
+  "events": [
+   "onTabReplaced"
+  ],
+  "properties": [
+   "onBeforeNavigate",
+   "onCommitted",
+   "onCompleted",
+   "onCreatedNavigationTarget",
+   "onDOMContentLoaded",
+   "onErrorOccurred",
+   "onHistoryStateUpdated",
+   "onReferenceFragmentUpdated"
+  ],
+  "onMac": true
+ },
+ "webRequest": {
+  "permission": "webRequest",
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "handlerBehaviorChanged"
+  ],
+  "events": [
+   "onActionIgnored"
+  ],
+  "properties": [
+   "MAX_HANDLER_BEHAVIOR_CHANGED_CALLS_PER_10_MINUTES",
+   "onAuthRequired",
+   "onBeforeRedirect",
+   "onBeforeRequest",
+   "onBeforeSendHeaders",
+   "onCompleted",
+   "onErrorOccurred",
+   "onHeadersReceived",
+   "onResponseStarted",
+   "onSendHeaders"
+  ],
+  "onMac": true
+ },
+ "webviewTag": {
+  "permission": "webview",
+  "apps": true,
+  "platforms": [
+   "chromeos"
+  ],
+  "functions": [
+   "addContentScripts",
+   "back",
+   "canGoBack",
+   "canGoForward",
+   "captureVisibleRegion",
+   "clearData",
+   "executeScript",
+   "find",
+   "forward",
+   "getAudioState",
+   "getProcessId",
+   "getUserAgent",
+   "getZoom",
+   "getZoomMode",
+   "go",
+   "insertCSS",
+   "isAudioMuted",
+   "isSpatialNavigationEnabled",
+   "isUserAgentOverridden",
+   "loadDataWithBaseUrl",
+   "print",
+   "reload",
+   "removeContentScripts",
+   "setAudioMuted",
+   "setSpatialNavigationEnabled",
+   "setUserAgentOverride",
+   "setZoom",
+   "setZoomMode",
+   "stop",
+   "stopFinding",
+   "terminate"
+  ],
+  "events": [
+   "close",
+   "consolemessage",
+   "contentload",
+   "dialog",
+   "exit",
+   "findupdate",
+   "loadabort",
+   "loadcommit",
+   "loadredirect",
+   "loadstart",
+   "loadstop",
+   "newwindow",
+   "permissionrequest",
+   "responsive",
+   "sizechanged",
+   "unresponsive",
+   "zoomchange"
+  ],
+  "properties": [
+   "contentWindow",
+   "contextMenus",
+   "request"
+  ],
+  "onMac": false
+ },
+ "windows": {
+  "permission": null,
+  "apps": false,
+  "platforms": [],
+  "functions": [
+   "create",
+   "get",
+   "getAll",
+   "getCurrent",
+   "getLastFocused",
+   "remove",
+   "update"
+  ],
+  "events": [
+   "onBoundsChanged"
+  ],
+  "properties": [
+   "WINDOW_ID_CURRENT",
+   "WINDOW_ID_NONE",
+   "onCreated",
+   "onFocusChanged",
+   "onRemoved"
+  ],
+  "onMac": true
+ }
+}
