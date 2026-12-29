@@ -1,0 +1,223 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL
+// was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+import WebKit
+import XCTest
+@testable import WebExtensionKit
+
+@MainActor
+final class ExtensionCompatibilityTests: XCTestCase {
+    private var root: URL!
+
+    override func setUp() async throws {
+        root = FileManager.default.temporaryDirectory.appending(component: "ExtensionCompatibilityTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() async throws {
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    private func write(_ text: String, to path: String) throws {
+        let url = root.appending(path: path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try text.write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    private func read(_ path: String) throws -> String { try String(contentsOf: root.appending(path: path), encoding: .utf8) }
+
+    private func manifest() throws -> [String: Any] {
+        try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: root.appending(component: "manifest.json"))) as? [String: Any])
+    }
+
+    // MARK: Patching
+
+    func testScriptTagGoesFirstInTheHead() {
+        let tag = "<script src=\"/_wek/globals.js\"></script><script src=\"/_wek/chrome-compat.js\"></script>"
+        XCTAssertEqual(ExtensionCompatibility.withScriptTag("<html><head lang=\"en\"><script src=a.js></script></head></html>"),
+                       "<html><head lang=\"en\">\(tag)<script src=a.js></script></head></html>")
+        XCTAssertEqual(ExtensionCompatibility.withScriptTag("<HTML><body></body></HTML>"), "<HTML>\(tag)<body></body></HTML>")
+        XCTAssertEqual(ExtensionCompatibility.withScriptTag("<header>x</header>"), "\(tag)<header>x</header>")
+    }
+
+    func testClassicWorkerLoadsBesideItself() throws {
+        try write(#"{"manifest_version":3,"name":"A","version":"1","background":{"service_worker":"./js/bg.js"}}"#, to: "manifest.json")
+        try write("", to: "js/bg.js")
+        try ExtensionCompatibility.install(in: root, browserName: "Test")
+        let background = try XCTUnwrap(try manifest()["background"] as? [String: Any])
+        XCTAssertEqual(background["service_worker"] as? String, "js/wek-background.js")
+        XCTAssertEqual(try read("js/wek-background.js"), "importScripts(\"/_wek/globals.js\", \"/_wek/chrome-compat.js\", \"/js/bg.js\");\n")
+        XCTAssertTrue(try read("_wek/chrome-compat.js").contains("Chrome/\(ChromeWebStore.chromeVersion)"))
+    }
+
+    func testModuleWorkerImportsTheScriptFirst() throws {
+        try write(#"{"manifest_version":3,"name":"A","version":"1","background":{"service_worker":"bg.js","type":"module"}}"#, to: "manifest.json")
+        try write("", to: "bg.js")
+        try ExtensionCompatibility.install(in: root, browserName: "Test")
+        XCTAssertEqual(try read("wek-background.js"), "import \"/_wek/globals.js\";\nimport \"/_wek/chrome-compat.js\";\nimport \"/bg.js\";\n")
+    }
+
+    func testBackgroundScriptsAndPagesGetTheScriptButSandboxedPagesDont() throws {
+        try write(#"{"manifest_version":2,"name":"A","version":"1","background":{"scripts":["a.js","b.js"]},"sandbox":{"pages":["sandbox.html"]}}"#,
+                  to: "manifest.json")
+        try write("<html><head></head></html>", to: "popup/popup.html")
+        try write("<html><head></head></html>", to: "sandbox.html")
+        try ExtensionCompatibility.install(in: root, browserName: "Test")
+        let background = try XCTUnwrap(try manifest()["background"] as? [String: Any])
+        XCTAssertEqual(background["scripts"] as? [String], ["_wek/globals.js", "_wek/chrome-compat.js", "a.js", "b.js"])
+        XCTAssertTrue(try read("popup/popup.html").contains("/_wek/chrome-compat.js"))
+        XCTAssertEqual(try read("sandbox.html"), "<html><head></head></html>")
+    }
+
+    func testScriptTagGoesAfterTheDoctypeWithoutAHead() {
+        XCTAssertEqual(ExtensionCompatibility.withScriptTag("<!DOCTYPE html><p>x"),
+                       "<!DOCTYPE html><script src=\"/_wek/globals.js\"></script><script src=\"/_wek/chrome-compat.js\"></script><p>x")
+    }
+
+    func testWorkerPathIsQuotedAsAString() throws {
+        try write(#"{"manifest_version":3,"name":"A","version":"1","background":{"service_worker":"it's.js"}}"#, to: "manifest.json")
+        try write("", to: "it's.js")
+        try ExtensionCompatibility.install(in: root, browserName: "Test")
+        XCTAssertEqual(try read("wek-background.js"), "importScripts(\"/_wek/globals.js\", \"/_wek/chrome-compat.js\", \"/it's.js\");\n")
+    }
+
+    func testAWorkerOutsideTheExtensionFailsTheInstall() throws {
+        try write(#"{"manifest_version":3,"name":"A","version":"1","background":{"service_worker":"../bg.js"}}"#, to: "manifest.json")
+        XCTAssertThrowsError(try ExtensionCompatibility.install(in: root, browserName: "Test")) { error in
+            XCTAssertEqual(error as? ExtensionCompatibility.Error, .pathOutsideExtension("../bg.js"))
+        }
+    }
+
+    func testContentScriptsGetTheGlobalsScriptFirst() throws {
+        try write(#"{"manifest_version":3,"name":"A","version":"1","content_scripts":[{"matches":["<all_urls>"],"js":["c.js"]},{"matches":["<all_urls>"],"css":["c.css"]}]}"#,
+                  to: "manifest.json")
+        try ExtensionCompatibility.install(in: root, browserName: "Test")
+        let entries = try XCTUnwrap(try manifest()["content_scripts"] as? [[String: Any]])
+        XCTAssertEqual(entries[0]["js"] as? [String], ["_wek/globals.js", "c.js"])
+        XCTAssertNil(entries[1]["js"])
+    }
+
+    func testRefreshingBringsAnOldInstallTheCurrentScripts() throws {
+        try write(#"{"manifest_version":3,"name":"A","version":"1"}"#, to: "manifest.json")
+        XCTAssertThrowsError(try ExtensionCompatibility.refreshScripts(in: root, browserName: "Test")) { error in
+            XCTAssertEqual(error as? ExtensionCompatibility.Error, .notPatched)
+        }
+        try ExtensionCompatibility.install(in: root, browserName: "Test")
+        try write("old", to: "_wek/chrome-compat.js")
+        try write("old", to: "_wek/globals.js")
+        try ExtensionCompatibility.refreshScripts(in: root, browserName: "Newer")
+        XCTAssertTrue(try read("_wek/chrome-compat.js").contains("isn't supported in Newer."))
+        XCTAssertTrue(try read("_wek/globals.js").contains("globalThis"))
+    }
+
+    func testAnExistingWEKFolderFailsTheInstall() throws {
+        try write(#"{"manifest_version":3,"name":"A","version":"1"}"#, to: "manifest.json")
+        try write("", to: "_wek/mine.js")
+        XCTAssertThrowsError(try ExtensionCompatibility.install(in: root, browserName: "Test")) { error in
+            XCTAssertEqual(error as? ExtensionCompatibility.Error, .nameTaken("_wek"))
+        }
+    }
+
+    // MARK: In WebKit
+
+    /// Reports what the background sees over native messaging, the one channel that reaches the delegate.
+    private final class Reporter: NSObject, WKWebExtensionControllerDelegate {
+        var reports: [[String: Any]] = []
+        var expectation: XCTestExpectation?
+
+        func webExtensionController(_ controller: WKWebExtensionController, sendMessage message: Any,
+                                    toApplicationWithIdentifier applicationIdentifier: String?,
+                                    for extensionContext: WKWebExtensionContext, replyHandler: @escaping (Any?, (any Error)?) -> Void) {
+            if let report = message as? [String: Any] { reports.append(report) }
+            expectation?.fulfill()
+            replyHandler(nil, nil)
+        }
+    }
+
+    /// A Chrome-style module worker starts with the APIs WebKit lacks, keeps them, and hears it was installed.
+    func testModuleWorkerStartsWithChromeAPIsAndGetsInstalled() async throws {
+        try write(#"{"manifest_version":3,"name":"A","description":"d","version":"1","background":{"service_worker":"bg.js","type":"module"},"permissions":["nativeMessaging","webNavigation","notifications","storage"]}"#,
+                  to: "manifest.json")
+        try write("""
+            const report = at => chrome.runtime.sendNativeMessage('test', {
+              at, platform: chrome.runtime.PlatformOs.MAC, managed: typeof chrome.storage?.managed,
+              historyState: typeof chrome.webNavigation.onHistoryStateUpdated?.addListener,
+              notifications: typeof chrome.notifications?.onClicked, chrome: navigator.userAgent.includes('Chrome/') });
+            chrome.runtime.onUpdateAvailable.addListener(() => {});
+            chrome.runtime.onInstalled.addListener(details => chrome.runtime.sendNativeMessage('test', { installed: details.reason }));
+            report('load');
+            setTimeout(() => report('later'), 1000);
+            """, to: "bg.js")
+        try ExtensionCompatibility.install(in: root, browserName: "Test")
+
+        let controller = WKWebExtensionController(configuration: .init(identifier: UUID()))
+        let reporter = Reporter()
+        controller.delegate = reporter
+        let context = WKWebExtensionContext(for: try await WKWebExtension(resourceBaseURL: URL(filePath: root.path, directoryHint: .isDirectory)))
+        context.setPermissionStatus(.grantedExplicitly, for: .nativeMessaging)
+        context.setPermissionStatus(.grantedExplicitly, for: .webNavigation)
+        context.setPermissionStatus(.grantedExplicitly, for: .storage)
+        context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission(rawValue: "notifications"))
+        // WebKit treats loads in a controller's first five seconds as a browser launch, not an install.
+        let launchWindow = expectation(description: "launch window")
+        launchWindow.isInverted = true
+        await fulfillment(of: [launchWindow], timeout: 5.5)
+
+        let reported = expectation(description: "three reports")
+        reported.expectedFulfillmentCount = 3
+        reporter.expectation = reported
+        try controller.load(context)
+        await fulfillment(of: [reported], timeout: 15)
+
+        XCTAssertEqual(context.errors.count, 0, "\(context.errors)")
+        XCTAssertTrue(reporter.reports.contains { $0["installed"] as? String == "install" })
+        for at in ["load", "later"] {
+            let report = try XCTUnwrap(reporter.reports.first { $0["at"] as? String == at })
+            XCTAssertEqual(report["platform"] as? String, "mac")
+            XCTAssertEqual(report["managed"] as? String, "object")
+            XCTAssertEqual(report["historyState"] as? String, "function")
+            XCTAssertEqual(report["notifications"] as? String, "object")
+            XCTAssertEqual(report["chrome"] as? Bool, true)
+        }
+        try controller.unload(context)
+    }
+
+    /// An extension that swaps `chrome` and `browser` for a Proxy, as Proton Pass does, still gets its messages.
+    func testReplacingTheGlobalsKeepsMessagesFlowing() async throws {
+        try write(#"{"manifest_version":3,"name":"A","version":"1","background":{"service_worker":"bg.js"},"permissions":["nativeMessaging"]}"#,
+                  to: "manifest.json")
+        try write("""
+            const api = chrome;
+            api.runtime.onMessage.addListener(() => Promise.resolve('pong'));
+            setTimeout(() => { for (const name of ['chrome', 'browser']) globalThis[name] = new Proxy({}, {}); }, 0);
+            """, to: "bg.js")
+        try write("<html><head></head><body><script src=page.js></script></body></html>", to: "page.html")
+        try write("""
+            const api = chrome;
+            setTimeout(() => api.runtime.sendMessage('ping').then(
+              reply => api.runtime.sendNativeMessage('test', { reply: String(reply) }),
+              error => api.runtime.sendNativeMessage('test', { reply: String(error) })), 500);
+            """, to: "page.js")
+        try ExtensionCompatibility.install(in: root, browserName: "Test")
+
+        let controller = WKWebExtensionController(configuration: .init(identifier: UUID()))
+        let reporter = Reporter()
+        controller.delegate = reporter
+        let context = WKWebExtensionContext(for: try await WKWebExtension(resourceBaseURL: URL(filePath: root.path, directoryHint: .isDirectory)))
+        context.setPermissionStatus(.grantedExplicitly, for: .nativeMessaging)
+        try controller.load(context)
+        let started = expectation(description: "background started")
+        started.isInverted = true
+        await fulfillment(of: [started], timeout: 2)
+
+        let replied = expectation(description: "reply")
+        reporter.expectation = replied
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+        let page = WKWebView(frame: window.contentLayoutRect, configuration: try XCTUnwrap(context.webViewConfiguration))
+        window.contentView = page
+        page.load(URLRequest(url: context.baseURL.appending(path: "page.html")))
+        await fulfillment(of: [replied], timeout: 10)
+        XCTAssertEqual(reporter.reports.first?["reply"] as? String, "pong")
+        try controller.unload(context)
+    }
+}

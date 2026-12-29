@@ -1,0 +1,16 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "WebExtensionKit",
+    platforms: [.macOS("15.4")],
+    products: [
+        .library(name: "WebExtensionKit", targets: ["WebExtensionKit"]),
+        .executable(name: "wek", targets: ["wek"]),
+    ],
+    targets: [
+        .target(name: "WebExtensionKit", resources: [.process("Resources")]),
+        .executableTarget(name: "wek", dependencies: ["WebExtensionKit"]),
+        .testTarget(name: "WebExtensionKitTests", dependencies: ["WebExtensionKit"], resources: [.copy("Fixtures")]),
+    ]
+)
