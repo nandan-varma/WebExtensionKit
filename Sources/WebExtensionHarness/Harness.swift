@@ -61,10 +61,11 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate {
     public func prepare() async throws {
         let staging = FileManager.default.temporaryDirectory.appending(component: "wek-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
-        let root = staging.appending(component: "extension")
+        let original = staging.appending(component: "original")
+        let root = staging.appending(component: "patched")
         self.root = root
-        id = try await Self.stage(source, in: staging, to: root)
-        try ExtensionCompatibility.install(in: root, browserName: "wek")
+        id = try await Self.stage(source, in: staging, to: original)
+        try ExtensionCompatibility.prepare(original: original, into: root, browserName: "wek")
         try Probe.install(in: root)
 
         let webExtension = try await WKWebExtension(resourceBaseURL: URL(filePath: root.path, directoryHint: .isDirectory))
@@ -129,6 +130,12 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate {
         guard let context, let tab = activeTab else { preconditionFailure("prepare() and load() first") }
         guard context.action(for: tab)?.presentsPopup == true else { throw Failure.noPopup }
         context.performAction(for: tab)
+    }
+
+    /// Whether clicking the extension's toolbar button opens a popup.
+    public var hasPopup: Bool {
+        guard let context, let tab = activeTab else { return false }
+        return context.action(for: tab)?.presentsPopup == true
     }
 
     public func openOptions() throws {

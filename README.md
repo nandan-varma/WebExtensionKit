@@ -16,7 +16,7 @@ Add the package to your app, then hand each install to WebExtensionKit before yo
 
 ## Test it
 
-`swift test` runs the unit and WebKit integration tests. `swift run wek` loads real extensions in WebKit and reports what fails, with no app around them. Run `swift run wek --help` for its commands.
+`swift test` runs the unit and WebKit integration tests. `swift run wek` loads real extensions in WebKit, inside a small browser of its own, and reports what fails. `wek check` runs one extension, `wek top` runs a list of popular store extensions, and `wek apis` compares the Chrome APIs WebKit gives an extension with Chrome's. Run `swift run wek --help` for the options.
 
 ## License
 

@@ -8,7 +8,8 @@
 // the background to.
 (() => {
   const api = globalThis.chrome;
-  if (!api?.runtime?.id) return;
+  // Every content script entry loads this again into the same world.
+  if (!api?.runtime?.id || globalThis.__wekSend) return;
   const inExtension = location.protocol === 'webkit-extension:';
   const backgroundPage = api.runtime.getManifest().background?.page;
   const isBackground = inExtension && (typeof document === 'undefined' || location.pathname === '/_generated_background_page.html'

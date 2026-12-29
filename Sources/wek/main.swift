@@ -14,6 +14,11 @@ let usage = """
     the extension's own pages (popup.html) in a tab, --popup clicks its toolbar button and --options opens its
     options page.
 
+    usage: wek top [<name or ID>] [--seconds <n>] [--json]
+
+    Runs check, with a web page and the popup open, over a fixed list of popular store extensions and prints
+    which pass and the first error of each that doesn't.
+
     usage: wek apis [--json]
 
     Loads a survey extension that asks for every permission and reports, from its background, a page and a
@@ -33,7 +38,7 @@ func print(json: [String: Any]) throws {
     print(String(decoding: data, as: UTF8.self))
 }
 
-guard let command = arguments.first, command == "apis" || (command == "check" && arguments.count >= 2) else {
+guard let command = arguments.first, command == "apis" || command == "top" || (command == "check" && arguments.count >= 2) else {
     fail(usage, status: arguments.first == "--help" ? 0 : 64)
 }
 
@@ -41,6 +46,16 @@ let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
 Task { @MainActor in
     do {
+        if command == "top" {
+            let outcomes = await Top(only: arguments.dropFirst().first.flatMap { $0.hasPrefix("--") ? nil : $0 },
+                                     seconds: values("--seconds").first.flatMap(Double.init) ?? 8).run()
+            if arguments.contains("--json") {
+                try print(json: ["extensions": outcomes.map { try JSONSerialization.jsonObject(with: $0.report) }])
+            } else {
+                print(Top.table(outcomes))
+            }
+            exit(outcomes.allSatisfy(\.ok) ? 0 : 1)
+        }
         if command == "apis" {
             let survey = try await Apis().run()
             if arguments.contains("--json") { try print(json: survey.report) } else { print(survey.table) }
