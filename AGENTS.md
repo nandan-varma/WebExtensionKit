@@ -1,5 +1,6 @@
 # WebExtensionKit
 
+- Track work in GitHub issues and PRs: open an issue for anything left to do, reference it in commits and PRs, and read the open issues before starting. They're the project's memory between sessions.
 - Swift package. Build and test with `swift build` and `swift test`. `swift run wek` is the harness that loads real extensions in WebKit and reports what fails.
 - Scope: what any WebKit browser needs to run Chrome and Safari extensions. Windows, tabs, prompts, storage and UI belong to the host app and reach the package through protocols.
 - WebKit first: never replace what `WKWebExtension` provides, except to wrap a function whose answer differs from Chrome's documented one. Add a fix only for a failure you can reproduce, and add a test or a `wek` check that fails without it.
