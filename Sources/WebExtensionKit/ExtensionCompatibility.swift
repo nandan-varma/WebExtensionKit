@@ -13,12 +13,10 @@ public enum ExtensionCompatibility {
         case nameTaken(String)
         case unreadablePage(String)
         case pathOutsideExtension(String)
-        case notPatched
 
         public var errorDescription: String? {
             switch self {
             case .pathOutsideExtension(let path): "The extension names a file outside itself: \(path)."
-            case .notPatched: "The installed extension is missing its compatibility scripts. Remove it and add it again."
             case .unreadableManifest: "The extension’s manifest.json couldn’t be read."
             case .nameTaken(let path): "The extension already has a file at \(path), which the browser needs."
             case .unreadablePage(let path): "The extension page \(path) isn’t UTF-8 text."
@@ -70,13 +68,15 @@ public enum ExtensionCompatibility {
             .write(to: manifestURL)
     }
 
-    /// Rewrites the scripts in an extension patched by an earlier version, so a browser update brings its
-    /// installed extensions the current fixes. Call it before loading an installed extension.
-    public static func refreshScripts(in root: URL, browserName: String) throws {
-        guard FileManager.default.fileExists(atPath: root.appending(component: folder).path) else { throw Error.notPatched }
-        try Data(script.replacingOccurrences(of: "__BROWSER_NAME__", with: browserName).utf8)
-            .write(to: root.appending(path: scriptPath))
-        try Data(globals.utf8).write(to: root.appending(path: globalsPath))
+    /// Makes `destination` a patched copy of the unpatched extension at `original`, replacing what was there.
+    /// Keep the original as installed and call this each time the browser loads the extension: every change to
+    /// WebExtensionKit then reaches extensions already installed. The copy is an APFS clone, so it is cheap.
+    public static func prepare(original: URL, into destination: URL, browserName: String) throws {
+        let files = FileManager.default
+        if files.fileExists(atPath: destination.path) { try files.removeItem(at: destination) }
+        try files.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try files.copyItem(at: original, to: destination)
+        try install(in: destination, browserName: browserName)
     }
 
     /// The loader that runs the compatibility script and then `worker`, placed beside `worker` so its relative

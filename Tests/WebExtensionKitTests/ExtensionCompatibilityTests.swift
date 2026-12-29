@@ -97,17 +97,22 @@ final class ExtensionCompatibilityTests: XCTestCase {
         XCTAssertNil(entries[1]["js"])
     }
 
-    func testRefreshingBringsAnOldInstallTheCurrentScripts() throws {
-        try write(#"{"manifest_version":3,"name":"A","version":"1"}"#, to: "manifest.json")
-        XCTAssertThrowsError(try ExtensionCompatibility.refreshScripts(in: root, browserName: "Test")) { error in
-            XCTAssertEqual(error as? ExtensionCompatibility.Error, .notPatched)
-        }
-        try ExtensionCompatibility.install(in: root, browserName: "Test")
-        try write("old", to: "_wek/chrome-compat.js")
-        try write("old", to: "_wek/globals.js")
-        try ExtensionCompatibility.refreshScripts(in: root, browserName: "Newer")
-        XCTAssertTrue(try read("_wek/chrome-compat.js").contains("isn't supported in Newer."))
-        XCTAssertTrue(try read("_wek/globals.js").contains("globalThis"))
+    func testPreparingPatchesACopyAndLeavesTheOriginal() throws {
+        try write(#"{"manifest_version":3,"name":"A","version":"1","background":{"service_worker":"bg.js"}}"#, to: "manifest.json")
+        try write("", to: "bg.js")
+        let original = try read("manifest.json")
+        let loaded = root.deletingLastPathComponent().appending(components: "Loaded-\(UUID().uuidString)", "a")
+        defer { try? FileManager.default.removeItem(at: loaded.deletingLastPathComponent()) }
+        try ExtensionCompatibility.prepare(original: root, into: loaded, browserName: "Test")
+        XCTAssertEqual(try read("manifest.json"), original)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appending(component: "_wek").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: loaded.appending(path: "_wek/chrome-compat.js").path))
+
+        // Preparing again starts from the original, so it never patches twice.
+        try write("changed", to: "bg.js")
+        try ExtensionCompatibility.prepare(original: root, into: loaded, browserName: "Newer")
+        XCTAssertEqual(try String(contentsOf: loaded.appending(component: "bg.js"), encoding: .utf8), "changed")
+        XCTAssertTrue(try String(contentsOf: loaded.appending(path: "_wek/chrome-compat.js"), encoding: .utf8).contains("in Newer."))
     }
 
     func testAnExistingWEKFolderFailsTheInstall() throws {
