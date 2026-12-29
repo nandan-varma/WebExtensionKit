@@ -41,9 +41,18 @@ public enum ExtensionCompatibility {
         let scriptFolder = root.appending(component: folder)
         guard !files.fileExists(atPath: scriptFolder.path) else { throw Error.nameTaken(folder) }
         try files.createDirectory(at: scriptFolder, withIntermediateDirectories: false)
-        try Data(script.replacingOccurrences(of: "__BROWSER_NAME__", with: browserName).utf8)
+        try Data(script
+            .replacingOccurrences(of: "__BROWSER_NAME__", with: browserName)
+            .replacingOccurrences(of: "__HOST_APP_ID__", with: ExtensionHostBridge.applicationID).utf8)
             .write(to: root.appending(path: scriptPath))
         try Data(globals.utf8).write(to: root.appending(path: globalsPath))
+
+        // Add nativeMessaging to the patched copy so ChromeCompatibility.js can reach ExtensionHostBridge (`wek.host`).
+        var permissions = manifest["permissions"] as? [String] ?? []
+        if !permissions.contains("nativeMessaging") {
+            permissions.append("nativeMessaging")
+            manifest["permissions"] = permissions
+        }
 
         if var background = manifest["background"] as? [String: Any] {
             if let worker = background["service_worker"] as? String {
@@ -62,10 +71,37 @@ public enum ExtensionCompatibility {
                 return entry
             }
         }
+        // Chrome accepts commands entries without a description (such as `"_execute_action": {}`), while WebKit
+        // rejects them as invalid manifest entries. Fill in a description so the extension loads cleanly.
+        if var commands = manifest["commands"] as? [String: Any] {
+            let defaultName = (manifest["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Activate extension"
+            for (name, value) in commands {
+                guard var entry = value as? [String: Any] else { continue }
+                let description = (entry["description"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                if description.isEmpty {
+                    let isAction = name == "_execute_action" || name == "_execute_browser_action" || name == "_execute_page_action"
+                    entry["description"] = isAction ? defaultName : name
+                    commands[name] = entry
+                }
+            }
+            manifest["commands"] = commands
+        }
         let sandboxed = Set(((manifest["sandbox"] as? [String: Any])?["pages"] as? [String] ?? []).map(normalized))
         try addScriptTag(toPagesIn: root, skipping: sandboxed)
         try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
             .write(to: manifestURL)
+    }
+
+    /// The permissions declared in the unpatched manifest at `root` (before `install` adds `nativeMessaging` for the bridge).
+    public static func declaredPermissions(in root: URL) -> Set<String> {
+        let manifestURL = root.appending(component: "manifest.json")
+        guard let data = try? Data(contentsOf: manifestURL),
+              let manifest = try? JSONSerialization.jsonObject(with: data, options: .json5Allowed) as? [String: Any] else {
+            return []
+        }
+        let required = manifest["permissions"] as? [String] ?? []
+        let optional = manifest["optional_permissions"] as? [String] ?? []
+        return Set(required + optional)
     }
 
     /// Makes `destination` a patched copy of the unpatched extension at `original`, replacing what was there.

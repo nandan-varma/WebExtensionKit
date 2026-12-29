@@ -37,6 +37,7 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate {
     public private(set) var windows: [HarnessWindow] = []
 
     private let controller = WKWebExtensionController(configuration: .nonPersistent())
+    private let hostBridge = ExtensionHostBridge()
     private let started = ContinuousClock.now
     private var root: URL?
     private var popupWindow: NSWindow?
@@ -174,7 +175,10 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate {
     }
 
     public func unload() {
-        if let context, context.isLoaded { try? controller.unload(context) }
+        if let context {
+            hostBridge.cleanup(for: context)
+            if context.isLoaded { try? controller.unload(context) }
+        }
     }
 
     // MARK: Staging
@@ -352,6 +356,10 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate {
                                        toApplicationWithIdentifier applicationIdentifier: String?,
                                        for extensionContext: WKWebExtensionContext,
                                        replyHandler: @escaping (Any?, (any Error)?) -> Void) {
+        if hostBridge.handle(message: message, applicationIdentifier: applicationIdentifier, for: extensionContext,
+                             replyHandler: replyHandler) {
+            return
+        }
         if applicationIdentifier == Probe.applicationID, let event = message as? [String: Any] {
             record(event)
             replyHandler(nil, nil)

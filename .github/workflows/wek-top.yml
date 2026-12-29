@@ -1,0 +1,34 @@
+name: Nightly wek top
+
+on:
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+
+jobs:
+  wek-top:
+    name: Run wek top against baseline
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run wek top
+        run: |
+          swift run wek top --json > wek-top.json || true
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: wek-top-report
+          path: wek-top.json
+      - name: Check against baseline
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          baseline = json.load(open("Tests/top-baseline.json"))["minPass"]
+          reports = json.load(open("wek-top.json"))
+          passed = sum(1 for r in reports if r.get("ok"))
+          total = len(reports)
+          print(f"wek top: {passed}/{total} passed (baseline: {baseline})")
+          if passed < baseline:
+              sys.exit(1)
+          PY
