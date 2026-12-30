@@ -3,11 +3,20 @@
 
 import Foundation
 
-/// The two scripts `ExtensionCompatibility` adds to an extension, each made of modules from `Resources/Chrome` run
-/// in one function scope, in the order listed here. `core` comes first in both and runs once per context.
+/// The scripts `ExtensionCompatibility` adds to an extension, each made of modules from `Resources/Chrome` run in one
+/// function scope, in the order listed here. Two layers:
+/// - The web platform: what Chrome's pages have and WebKit's don't. It runs in every world extension code runs in,
+///   the page's own world included, so its modules stand alone.
+/// - Chrome's extension APIs, on top of `core`, which runs once per context.
 enum CompatibilityScripts {
-    /// Fixes every context needs, content scripts included.
-    static let everyContext = ["core", "pin", "members", "storage-managed", "ports", "messaging"]
+    /// Web platform features Chrome has and WebKit lacks. Each module adds only what is missing.
+    static let webPlatform = ["idle-callbacks"]
+
+    /// What runs before an extension's script in the page's own world (`"world": "MAIN"`).
+    static let pageWorld = webPlatform
+
+    /// What runs before every content script, and first in every extension page.
+    static let everyContext = webPlatform + ["core", "pin", "members", "storage-managed", "ports", "messaging"]
 
     /// Chrome's APIs for the background and extension pages, which reach `ExtensionHostBridge`.
     static let extensionPages = everyContext + [

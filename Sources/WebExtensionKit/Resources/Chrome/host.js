@@ -4,6 +4,7 @@
 // What the API modules after this one build on: the extension's manifest, calls to ExtensionHostBridge over native
 // messaging (`__HOST_APP_ID__`), events the browser fires over a native port, and adding to WebKit's namespaces.
 const GLOBALS_PATH = '/__GLOBALS_PATH__';
+const MAIN_WORLD_PATH = '/__MAIN_WORLD_PATH__';
 const manifest = api.runtime.getManifest();
 const requiredPermissions = new Set(manifest.permissions ?? []);
 const declared = new Set([...requiredPermissions, ...(manifest.optional_permissions ?? [])]);

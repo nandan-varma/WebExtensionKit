@@ -7,8 +7,9 @@ import WebKit
 
 /// Makes an unpacked extension written for Chrome run on WebKit. `prepare(original:into:browserName:)` writes a
 /// patched copy that a browser loads with `WKWebExtension(resourceBaseURL:)`, leaving the original as installed:
-/// - `chrome.js` runs first in the background and every extension page, and `globals.js`, the part of it every
-///   context needs, first in every content script (see `CompatibilityScripts` and `Resources/Chrome`).
+/// - `chrome.js` runs first in the background and every extension page, `globals.js`, the part of it every context
+///   needs, first in every content script, and `main-world.js`, the web platform part, first in every extension
+///   script that runs in the page's own world (see `CompatibilityScripts` and `Resources/Chrome`).
 /// - The manifest loses what WebKit rejects but Chrome accepts: match patterns WebKit can't parse (which make WebKit
 ///   drop the whole entry), commands without a description, and the same content script file listed for one page
 ///   twice (Chrome injects it once).
@@ -34,6 +35,7 @@ public enum ExtensionCompatibility {
     public static let folder = "_wek"
     public static let globalsPath = "\(folder)/globals.js"
     public static let chromePath = "\(folder)/chrome.js"
+    public static let mainWorldPath = "\(folder)/main-world.js"
     public static let workerName = "wek-background.js"
     static let stampPath = "\(folder)/stamp"
     /// The manifest key that marks a patched copy and records what the patch added.
@@ -76,7 +78,10 @@ public enum ExtensionCompatibility {
             "__BROWSER_NAME__": browserName.replacingOccurrences(of: "'", with: "’"),
             "__CHROME_VERSION__": ChromeWebStore.chromeVersion,
             "__GLOBALS_PATH__": globalsPath,
+            "__MAIN_WORLD_PATH__": mainWorldPath,
         ]
+        try Data(CompatibilityScripts.source(of: CompatibilityScripts.pageWorld, replacing: values).utf8)
+            .write(to: root.appending(path: mainWorldPath))
         try Data(CompatibilityScripts.source(of: CompatibilityScripts.everyContext, replacing: values).utf8)
             .write(to: root.appending(path: globalsPath))
         try Data(CompatibilityScripts.source(of: CompatibilityScripts.extensionPages, replacing: values).utf8)
@@ -102,9 +107,9 @@ public enum ExtensionCompatibility {
         ManifestFixes.dropRepeatedContentScripts(in: &manifest)
         if let contentScripts = manifest["content_scripts"] as? [[String: Any]] {
             manifest["content_scripts"] = contentScripts.map { entry in
-                guard let scripts = entry["js"] as? [String], !scripts.isEmpty, (entry["world"] as? String) != "MAIN" else { return entry }
+                guard let scripts = entry["js"] as? [String], !scripts.isEmpty else { return entry }
                 var entry = entry
-                entry["js"] = [globalsPath] + scripts
+                entry["js"] = [(entry["world"] as? String) == "MAIN" ? mainWorldPath : globalsPath] + scripts
                 return entry
             }
         }
@@ -149,7 +154,7 @@ public enum ExtensionCompatibility {
     static func stamp(of original: URL, browserName: String) throws -> String {
         var hash = SHA256()
         // The leading number stands for `install`'s Swift side: bump it whenever `install` writes something different.
-        hash.update(data: Data("4|\(browserName)|".utf8))
+        hash.update(data: Data("5|\(browserName)|".utf8))
         hash.update(data: Data(CompatibilityScripts.all.utf8))
         let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]
         let base = original.standardizedFileURL.path

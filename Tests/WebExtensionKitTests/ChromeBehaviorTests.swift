@@ -150,6 +150,52 @@ final class ChromeBehaviorTests: XCTestCase {
         try harness.unload()
     }
 
+    func testIdleCallbacksWorkInEveryWorldAWindowHas() async throws {
+        let harness = try await loaded(manifest: """
+            {"manifest_version":3,"name":"A","description":"d","version":"1","background":{"service_worker":"bg.js"},
+             "permissions":["scripting"],"host_permissions":["https://example.test/*"],
+             "content_scripts":[{"matches":["https://example.test/*"],"js":["main.js"],"world":"MAIN"},
+                                {"matches":["https://example.test/*"],"js":["content.js"]}]}
+            """, files: [
+                "main.js": "requestIdleCallback(() => { document.documentElement.dataset.manifest = 'ran'; });",
+                "main-file.js": "requestIdleCallback(() => { document.documentElement.dataset.file = 'ran'; });",
+                "content.js": """
+                    requestIdleCallback(deadline => chrome.runtime.sendMessage({ content: `${deadline.didTimeout} ${deadline.timeRemaining() > 0}` }));
+                    """,
+                "bg.js": Self.report + """
+                    report({ worker: typeof requestIdleCallback });
+                    // A cancelled callback never runs; the next one gets a deadline.
+                    const idle = () => new Promise(resolve => {
+                      cancelIdleCallback(requestIdleCallback(() => resolve('cancelled callback ran')));
+                      requestIdleCallback(deadline => resolve(`${deadline.didTimeout} ${deadline.timeRemaining() > 0}`), { timeout: 1000 });
+                    });
+                    const dataset = () => new Promise(resolve => setTimeout(() => resolve(JSON.stringify(document.documentElement.dataset)), 100));
+                    chrome.runtime.onMessage.addListener((message, sender) => {
+                      if (!message?.content) return;
+                      const target = { tabId: sender.tab.id };
+                      (async () => {
+                        const [main] = await chrome.scripting.executeScript({ target, world: 'MAIN', func: idle });
+                        const [isolated] = await chrome.scripting.executeScript({ target, func: idle });
+                        await chrome.scripting.executeScript({ target, world: 'MAIN', files: ['main-file.js'] });
+                        const [ran] = await chrome.scripting.executeScript({ target, world: 'MAIN', func: dataset });
+                        report({ content: message.content, main: main.result, isolated: isolated.result, ran: ran.result });
+                      })();
+                    });
+                    """,
+            ])
+        await harness.open(html: "<title>page</title>", baseURL: URL(string: "https://example.test/")!)
+        try await harness.waitForEvents(of: "result", count: 2, within: .seconds(10))
+        let results = results(harness)
+        XCTAssertEqual(results["worker"] as? String, "undefined", "Workers have no idle callbacks, as in Chrome")
+        XCTAssertEqual(results["content"] as? String, "false true", "Manifest content script")
+        XCTAssertEqual(results["isolated"] as? String, "false true", "Function injected into the isolated world")
+        XCTAssertEqual(results["main"] as? String, "false true", "Function injected into the page's world")
+        XCTAssertEqual(results["ran"] as? String, #"{"manifest":"ran","file":"ran"}"#,
+                       "Manifest and injected files in the page's world")
+        XCTAssertEqual(harness.report()["contextErrors"] as? [String], [])
+        try harness.unload()
+    }
+
     func testHostEventsReachListeners() async throws {
         let harness = try await loaded(manifest: """
             {"manifest_version":3,"name":"A","description":"d","version":"1","background":{"service_worker":"bg.js"},"permissions":["notifications"]}

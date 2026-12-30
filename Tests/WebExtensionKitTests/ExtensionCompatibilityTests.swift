@@ -164,7 +164,8 @@ final class ExtensionCompatibilityTests: XCTestCase {
         XCTAssertEqual(scripts[0]["js"] as? [String], ["_wek/globals.js", "polyfill.js", "functions.js", "content.js"])
         XCTAssertEqual(scripts[1]["js"] as? [String], ["_wek/globals.js", "site.js"])
         XCTAssertEqual(scripts[2]["js"] as? [String], ["_wek/globals.js", "polyfill.js", "early.js"], "An earlier run_at keeps its copy")
-        XCTAssertEqual(scripts[3]["js"] as? [String], ["main.js"], "The page's world has no extension API to fix")
+        XCTAssertEqual(scripts[3]["js"] as? [String], ["_wek/main-world.js", "main.js"],
+                       "The page's world gets only the web platform layer")
     }
 
     func testPatternCoverage() {

@@ -1,25 +1,38 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL
 // was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// scripting: Chrome's enums, and injected files that get WebExtensionKit's globals first, as content scripts do.
+// scripting: Chrome's enums, and injected scripts that run after their world's prelude, as content scripts do.
 fill(api.scripting, {
   ExecutionWorld: { ISOLATED: 'ISOLATED', MAIN: 'MAIN', USER_SCRIPT: 'USER_SCRIPT' },
   StyleOrigin: { AUTHOR: 'AUTHOR', USER: 'USER' },
 });
-// Files injected into a page get globals.js first, as manifest content scripts do.
-const withGlobals = script => {
-  if (!script || !Array.isArray(script.files) || script.files.length === 0 || script.world === 'MAIN') return script;
-  if (script.files[0] === GLOBALS_PATH || script.files[0] === GLOBALS_PATH.slice(1)) return script;
-  return { ...script, files: [GLOBALS_PATH, ...script.files] };
+// Every injected script runs after its world's prelude, as manifest content scripts do: globals.js in the
+// extension's isolated world, main-world.js in the page's own world.
+const preludeFor = world => (world === 'MAIN' ? MAIN_WORLD_PATH : GLOBALS_PATH);
+const startsWith = (files, prelude) => files[0] === prelude || files[0] === prelude.slice(1);
+const withPrelude = (files, world) => {
+  if (!Array.isArray(files) || files.length === 0 || world === 'USER_SCRIPT') return files;
+  const prelude = preludeFor(world);
+  return startsWith(files, prelude) ? files : [prelude, ...files];
 };
-const withGlobalsJS = script => {
-  if (!Array.isArray(script?.js) || script.js.length === 0 || script.world === 'MAIN') return script;
-  if (script.js[0] === GLOBALS_PATH || script.js[0] === GLOBALS_PATH.slice(1)) return script;
-  return { ...script, js: [GLOBALS_PATH, ...script.js] };
-};
-wrap(api.scripting, 'executeScript', native => (injection, ...rest) => native(withGlobals(injection), ...rest));
-wrap(api.scripting, 'registerContentScripts', native => (scripts, ...rest) => native(Array.isArray(scripts) ? scripts.map(withGlobalsJS) : scripts, ...rest));
-wrap(api.scripting, 'updateContentScripts', native => (scripts, ...rest) => native(Array.isArray(scripts) ? scripts.map(withGlobalsJS) : scripts, ...rest));
+// A function can't take a file in front of it, so its prelude is injected into the same frames first.
+wrap(api.scripting, 'executeScript', native => (...args) => {
+  const [injection, ...rest] = withoutCallback(args);
+  if (!injection || typeof injection !== 'object' || injection.world === 'USER_SCRIPT') return native(...args);
+  if (Array.isArray(injection.files)) {
+    const run = native({ ...injection, files: withPrelude(injection.files, injection.world) }, ...rest);
+    return settle(run, callbackOf(args));
+  }
+  if (typeof injection.func !== 'function') return native(...args);
+  // Only the keys that say where: WebKit rejects an injection with both `func` and `files`.
+  const { func: _func, args: _args, files: _files, ...where } = injection;
+  const run = Promise.resolve(native({ ...where, files: [preludeFor(injection.world)] }))
+    .then(() => native(injection, ...rest));
+  return settle(run, callbackOf(args));
+});
+const withPreludeJS = script => (Array.isArray(script?.js) ? { ...script, js: withPrelude(script.js, script.world) } : script);
+wrap(api.scripting, 'registerContentScripts', native => (scripts, ...rest) => native(Array.isArray(scripts) ? scripts.map(withPreludeJS) : scripts, ...rest));
+wrap(api.scripting, 'updateContentScripts', native => (scripts, ...rest) => native(Array.isArray(scripts) ? scripts.map(withPreludeJS) : scripts, ...rest));
 // Manifest 2's tabs.executeScript([tabId], details): the globals run first in the same frames, and the call
 // answers with the extension file's results.
 wrap(api.tabs, 'executeScript', native => (...args) => {
