@@ -9,7 +9,7 @@ import WebExtensionHarness
 @MainActor
 final class WebPlatformTests: XCTestCase {
     func testEveryChromeWebFeatureIsThereOrAKnownLimitation() async throws {
-        let missing = try await WebPlatformSurvey.run()
+        let missing = try await WebPlatformSurvey.run(in: .tests)
         XCTAssertEqual(Set(missing.keys), Set(WebPlatformSurvey.contexts), "Every context reported")
         XCTAssertEqual(WebPlatformSurvey.unexplained(in: missing), [:],
                        "Add these to the web platform layer, or to WebPlatform.json's limitations with the reason:\n"

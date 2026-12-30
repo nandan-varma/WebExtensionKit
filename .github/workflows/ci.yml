@@ -16,5 +16,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - run: swift build
-      - run: swift test
+      - run: swift build --build-tests
+      - run: swift test --skip-build
+      # A crashed test process prints only its signal; the report has the stack.
+      - name: Upload crash reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-reports
+          path: ~/Library/Logs/DiagnosticReports/*.ips
+          if-no-files-found: ignore

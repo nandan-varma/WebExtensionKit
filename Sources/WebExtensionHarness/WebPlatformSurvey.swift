@@ -25,13 +25,13 @@ public enum WebPlatformSurvey {
         return list
     }()
 
-    /// Loads the survey extension and returns, for each context, the features it found missing.
-    public static func run() async throws -> [String: [String]] {
+    /// Loads the survey extension in `browser` and returns, for each context, the features it found missing.
+    public static func run(in browser: HarnessBrowser = HarnessBrowser()) async throws -> [String: [String]] {
         let folder = FileManager.default.temporaryDirectory.appending(component: "wek-platform-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         try write(to: folder)
-        let harness = Harness(source: folder.path)
+        let harness = Harness(source: folder.path, browser: browser)
         try await harness.prepare()
         try await harness.load()
         await harness.openSamplePage()

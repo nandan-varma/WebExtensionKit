@@ -89,8 +89,13 @@ public final class ActionPopupPanel: NSObject, NSWindowDelegate {
         panel.setAccessibilityLabel(webView.accessibilityLabel())
 
         // WebKit drops the popover when it closes the popup; the panel goes with it.
+        // The last release can happen on any thread.
         objc_setAssociatedObject(popover, &Self.releaseKey, OnRelease { [weak self] in
-            MainActor.assumeIsolated { self?.close() }
+            if Thread.isMainThread {
+                MainActor.assumeIsolated { self?.close() }
+            } else {
+                DispatchQueue.main.async { self?.close() }
+            }
         }, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
 
         resize(to: controller.preferredContentSize)

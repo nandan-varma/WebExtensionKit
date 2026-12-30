@@ -27,7 +27,7 @@ final class HarnessTests: XCTestCase {
     private func loaded(manifest: String, files: [String: String]) async throws -> Harness {
         try write(manifest, to: "manifest.json")
         for (path, text) in files { try write(text, to: path) }
-        let harness = Harness(source: root.path)
+        let harness = Harness(source: root.path, browser: .tests)
         try await harness.prepare()
         try await harness.load()
         return harness

@@ -38,11 +38,13 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
     public private(set) var id = ""
     public private(set) var windows: [HarnessWindow] = []
 
-    private let controller = WKWebExtensionController(configuration: .nonPersistent())
+    public let browser: HarnessBrowser
+    private var controller: WKWebExtensionController { browser.controller }
     /// WebExtensionKit as a browser uses it. The harness is its `ExtensionHost` only to hear diagnostics; every other
     /// call gets the protocol's defaults.
     public let support = ExtensionSupport(browserName: "wek")
-    private let started = ContinuousClock.now
+    /// Where the extension is staged; `deinit` removes it, from whichever thread releases the harness.
+    private let staging = FileManager.default.temporaryDirectory.appending(component: "wek-\(UUID().uuidString)")
     private var root: URL?
     private var popupWindow: NSWindow?
     private var popupContent: NSViewController?
@@ -51,24 +53,25 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
     private var popupWebView: WKWebView?
     private var eventWaiters: [(kind: String, count: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
-    public init(source: String) {
+    /// A harness for the extension at `source` (a Chrome Web Store ID, folder or `.zip`) in `browser`, which it takes
+    /// over from the harness using it before.
+    public init(source: String, browser: HarnessBrowser = HarnessBrowser()) {
         self.source = source
+        self.browser = browser
         super.init()
         support.bridge.host = self
+        browser.adopt(self)
         support.attach(controller, delegate: self)
     }
 
     deinit {
-        MainActor.assumeIsolated {
-            if let root { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
-        }
+        try? FileManager.default.removeItem(at: staging)
     }
 
     // MARK: Loading
 
     /// Stages and patches the extension, and opens a window with a blank tab for it to find.
     public func prepare() async throws {
-        let staging = FileManager.default.temporaryDirectory.appending(component: "wek-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
         let original = staging.appending(component: "original")
         let root = staging.appending(component: "patched")
@@ -99,11 +102,11 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
         await tab.load(URL(string: "about:blank")!)
     }
 
-    /// Loads the extension once WebKit's launch window has passed, and gives its background a moment to start, as
-    /// it would have long before anyone opened a page in a browser.
+    /// Loads the extension once the browser's launch window has passed, and gives its background a moment to start,
+    /// as it would have long before anyone opened a page in a browser.
     public func load() async throws {
         guard let context else { preconditionFailure("prepare() first") }
-        try await Task.sleep(until: started + Self.launchWindow)
+        try await Task.sleep(until: browser.created + Self.launchWindow)
         try support.load(context, into: controller)
         guard webExtension?.hasBackgroundContent == true else { return }
         try? await waitForEvents(of: "installed", count: 1, within: .seconds(6))
@@ -248,6 +251,22 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
 
     public func unload() throws {
         if let context, context.isLoaded { try support.unload(context, from: controller) }
+    }
+
+    /// Gives the browser back: the extension unloads, the windows close and WebExtensionKit's delegate comes off.
+    func close() {
+        closePopup(because: "the harness closed")
+        popupWindow?.close()
+        for window in windows {
+            controller.didCloseWindow(window)
+            window.nsWindow.close()
+        }
+        windows = []
+        do {
+            try support.detach(controller)
+        } catch {
+            preconditionFailure("The harness for \(source) couldn't give the browser back: \(error.localizedDescription)")
+        }
     }
 
     private static let noNativeHost = NSError(domain: "wek", code: 1, userInfo: [NSLocalizedDescriptionKey: ExtensionSupport.nativeHostNotFound])
