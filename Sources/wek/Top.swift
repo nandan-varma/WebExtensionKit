@@ -43,7 +43,12 @@ struct Top {
         } catch {
             report = ["id": entry.id, "name": entry.name, "ok": false, "firstError": error.localizedDescription]
         }
-        harness.unload()
+        do {
+            try harness.unload()
+        } catch {
+            report["ok"] = false
+            report["firstError"] = "Unloading failed: \(error.localizedDescription)"
+        }
         let events = report["events"] as? [[String: Any]] ?? []
         let data = (try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data()
         return Outcome(entry: entry, ok: report["ok"] as? Bool == true, firstError: report["firstError"] as? String ?? "",

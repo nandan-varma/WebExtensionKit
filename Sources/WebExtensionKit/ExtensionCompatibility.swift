@@ -36,6 +36,8 @@ public enum ExtensionCompatibility {
     public static let scriptPath = "\(folder)/chrome-compat.js"
     public static let workerName = "wek-background.js"
     static let stampPath = "\(folder)/stamp"
+    /// The manifest key that marks a patched copy and records what the patch added.
+    static let markerKey = "webextensionkit"
 
     /// Makes `destination` a patched copy of the unpatched extension at `original`. Call it each time the browser
     /// loads the extension and keep the original as installed, so every change to WebExtensionKit reaches
@@ -77,12 +79,13 @@ public enum ExtensionCompatibility {
             .replacingOccurrences(of: "__GLOBALS_PATH__", with: globalsPath).utf8)
             .write(to: root.appending(path: scriptPath))
 
-        // ChromeCompatibility.js reaches ExtensionHostBridge over native messaging.
+        // ChromeCompatibility.js reaches ExtensionHostBridge over native messaging. The marker records what the
+        // patch added, so a browser shows the user only what the extension itself asks for.
         var declared = manifest["permissions"] as? [String] ?? []
-        if !declared.contains("nativeMessaging") {
-            declared.append("nativeMessaging")
-            manifest["permissions"] = declared
-        }
+        let added = declared.contains("nativeMessaging") ? [] : ["nativeMessaging"]
+        declared += added
+        manifest["permissions"] = declared
+        manifest[markerKey] = ["addedPermissions": added]
         if var background = manifest["background"] as? [String: Any] {
             if let worker = background["service_worker"] as? String {
                 background["service_worker"] = try wrapWorker(worker, isModule: background["type"] as? String == "module", in: root)
@@ -109,14 +112,18 @@ public enum ExtensionCompatibility {
             .write(to: manifestURL)
     }
 
-    /// The permissions declared in the unpatched manifest at `root` (before `install` adds `nativeMessaging` for the bridge).
-    public static func declaredPermissions(in root: URL) -> Set<String> {
-        let manifestURL = root.appending(component: "manifest.json")
-        guard let data = try? Data(contentsOf: manifestURL),
-              let manifest = try? JSONSerialization.jsonObject(with: data, options: .json5Allowed) as? [String: Any] else {
-            return []
-        }
-        return Set((manifest["permissions"] as? [String] ?? []) + (manifest["optional_permissions"] as? [String] ?? []))
+    /// Whether `webExtension` was loaded from a copy `install` patched. Safari web extensions from app bundles aren't.
+    public static func isPatched(_ webExtension: WKWebExtension) -> Bool {
+        webExtension.manifest[markerKey] is [String: Any]
+    }
+
+    /// The permissions `webExtension` asks for, without those `install` added for WebExtensionKit's own use: what a
+    /// browser shows the user and keeps grants for.
+    @MainActor
+    public static func requestedPermissions(of webExtension: WKWebExtension) -> Set<WKWebExtension.Permission> {
+        let added = ((webExtension.manifest[markerKey] as? [String: Any])?["addedPermissions"] as? [String] ?? [])
+            .map(WKWebExtension.Permission.init(rawValue:))
+        return webExtension.requestedPermissions.subtracting(added)
     }
 
     /// `page` with WebExtensionKit's scripts as the first thing in its head, ahead of the page's own scripts.
@@ -137,7 +144,8 @@ public enum ExtensionCompatibility {
     /// scripts and the browser name. Any change to them makes `prepare` patch a fresh copy.
     static func stamp(of original: URL, browserName: String) throws -> String {
         var hash = SHA256()
-        hash.update(data: Data("3|\(browserName)|".utf8))
+        // The leading number stands for `install`'s Swift side: bump it whenever `install` writes something different.
+        hash.update(data: Data("4|\(browserName)|".utf8))
         hash.update(data: Data(globals.utf8))
         hash.update(data: Data(script.utf8))
         let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]

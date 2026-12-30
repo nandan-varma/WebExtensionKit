@@ -11,7 +11,7 @@ import WebKit
 /// The calls the bridge answers from macOS itself, with no browser code.
 extension ExtensionHostBridge {
     func system(_ method: String, _ params: [String: Any], _ context: WKWebExtensionContext) async throws -> Any {
-        let key = context.uniqueIdentifier
+        let key = ObjectIdentifier(context)
         switch method {
         // MARK: offscreen
         case "offscreen.hasDocument":
@@ -82,7 +82,7 @@ extension ExtensionHostBridge {
         // MARK: power
         case "power.requestKeepAwake":
             try requirePermission("power", in: context)
-            requestPowerAssertion(for: key, display: params["level"] as? String == "display")
+            try requestPowerAssertion(for: key, display: params["level"] as? String == "display")
             return NSNull()
 
         case "power.releaseKeepAwake":
@@ -145,17 +145,19 @@ extension ExtensionHostBridge {
 
     // MARK: Power assertions
 
-    func requestPowerAssertion(for key: String, display: Bool) {
+    func requestPowerAssertion(for key: ObjectIdentifier, display: Bool) throws {
         releasePowerAssertion(for: key)
         var assertion: IOPMAssertionID = 0
         let type = (display ? kIOPMAssertionTypePreventUserIdleDisplaySleep : kIOPMAssertionTypePreventUserIdleSystemSleep) as CFString
-        if IOPMAssertionCreateWithName(type, IOPMAssertionLevel(kIOPMAssertionLevelOn), "A web extension asked to keep the Mac awake" as CFString,
-                                       &assertion) == kIOReturnSuccess {
-            powerAssertions[key] = assertion
+        let result = IOPMAssertionCreateWithName(type, IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                                                 "A web extension asked to keep the Mac awake" as CFString, &assertion)
+        guard result == kIOReturnSuccess else {
+            throw ExtensionHostError.failed("macOS refused to keep the Mac awake (IOKit error \(result)).")
         }
+        powerAssertions[key] = assertion
     }
 
-    func releasePowerAssertion(for key: String) {
+    func releasePowerAssertion(for key: ObjectIdentifier) {
         if let assertion = powerAssertions.removeValue(forKey: key) { IOPMAssertionRelease(assertion) }
     }
 }

@@ -37,7 +37,8 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate {
     public private(set) var windows: [HarnessWindow] = []
 
     private let controller = WKWebExtensionController(configuration: .nonPersistent())
-    public let hostBridge = ExtensionHostBridge()
+    /// WebExtensionKit as a browser uses it, with no `ExtensionHost`: calls that need one fail as unsupported.
+    public let support = ExtensionSupport(browserName: "wek")
     private let started = ContinuousClock.now
     private var root: URL?
     private var popupWindow: NSWindow?
@@ -47,7 +48,7 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate {
     public init(source: String) {
         self.source = source
         super.init()
-        controller.delegate = self
+        support.attach(controller, delegate: self)
     }
 
     deinit {
@@ -66,7 +67,7 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate {
         let root = staging.appending(component: "patched")
         self.root = root
         id = try await Self.stage(source, in: staging, to: original)
-        try ExtensionCompatibility.prepare(original: original, into: root, browserName: "wek")
+        try support.prepare(original: original, into: root)
         try Probe.install(in: root)
 
         let webExtension = try await WKWebExtension(resourceBaseURL: URL(filePath: root.path, directoryHint: .isDirectory))
@@ -97,7 +98,7 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate {
     public func load() async throws {
         guard let context else { preconditionFailure("prepare() first") }
         try await Task.sleep(until: started + Self.launchWindow)
-        try controller.load(context)
+        try support.load(context, into: controller)
         guard webExtension?.hasBackgroundContent == true else { return }
         try? await waitForEvents(of: "installed", count: 1, within: .seconds(6))
         try await Task.sleep(for: .seconds(1))
@@ -190,14 +191,14 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate {
     /// Errors Chrome raises in the same situation, which the report lists as `chromeErrors` instead of failures:
     /// a message sent where nothing listens (a tab without the content script, a popup that isn't open) is rejected
     /// in Chrome as well.
-    public static let chromeErrors = ["Could not establish connection. Receiving end does not exist."]
+    /// The harness has no native applications, like a Mac without the extension's companion app.
+    public static let chromeErrors = ["Could not establish connection. Receiving end does not exist.", ExtensionSupport.nativeHostNotFound]
 
-    public func unload() {
-        if let context {
-            hostBridge.cleanup(for: context)
-            if context.isLoaded { try? controller.unload(context) }
-        }
+    public func unload() throws {
+        if let context, context.isLoaded { try support.unload(context, from: controller) }
     }
+
+    private static let noNativeHost = NSError(domain: "wek", code: 1, userInfo: [NSLocalizedDescriptionKey: ExtensionSupport.nativeHostNotFound])
 
     // MARK: Staging
 
@@ -372,25 +373,20 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate {
 
     public func webExtensionController(_ controller: WKWebExtensionController, connectUsing port: WKWebExtension.MessagePort,
                                        for extensionContext: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
-        if hostBridge.handle(port: port, for: extensionContext, completionHandler: completionHandler) { return }
         record(["kind": "nativePort", "application": port.applicationIdentifier ?? ""])
-        completionHandler(NSError(domain: "wek", code: 1, userInfo: [NSLocalizedDescriptionKey: "wek has no native hosts"]))
+        completionHandler(Self.noNativeHost)
     }
 
     public func webExtensionController(_ controller: WKWebExtensionController, sendMessage message: Any,
                                        toApplicationWithIdentifier applicationIdentifier: String?,
                                        for extensionContext: WKWebExtensionContext,
                                        replyHandler: @escaping (Any?, (any Error)?) -> Void) {
-        if hostBridge.handle(message: message, applicationIdentifier: applicationIdentifier, for: extensionContext,
-                             replyHandler: replyHandler) {
-            return
-        }
         if applicationIdentifier == Probe.applicationID, let event = message as? [String: Any] {
             record(event)
             replyHandler(nil, nil)
         } else {
             record(["kind": "nativeMessage", "application": applicationIdentifier ?? ""])
-            replyHandler(nil, NSError(domain: "wek", code: 1, userInfo: [NSLocalizedDescriptionKey: "wek has no native hosts"]))
+            replyHandler(nil, Self.noNativeHost)
         }
     }
 }

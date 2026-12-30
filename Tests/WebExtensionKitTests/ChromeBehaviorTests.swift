@@ -80,7 +80,7 @@ final class ChromeBehaviorTests: XCTestCase {
         XCTAssertEqual(results["port"] as? String,
                        "Invalid call to runtime.sendNativeMessage(). Could not establish connection. Receiving end does not exist.")
         XCTAssertEqual(harness.report()["contextErrors"] as? [String], [])
-        harness.unload()
+        try harness.unload()
     }
 
     func testImportingAMissingScriptKeepsTheStartupTurn() async throws {
@@ -100,7 +100,7 @@ final class ChromeBehaviorTests: XCTestCase {
         XCTAssertEqual(results["failure"] as? String, "NetworkError")
         XCTAssertEqual(results["starting"] as? Bool, true, "Promise jobs wait for the script to finish, as in Chrome")
         XCTAssertEqual(harness.report()["contextErrors"] as? [String], [])
-        harness.unload()
+        try harness.unload()
     }
 
     func testEnabledRulesetsUpdateAsASet() async throws {
@@ -131,7 +131,7 @@ final class ChromeBehaviorTests: XCTestCase {
         XCTAssertEqual(results["allOff"] as? String, "ok")
         XCTAssertNotEqual(results["unknown"] as? String, "ok", "Unknown ruleset IDs are rejected, as in Chrome")
         XCTAssertEqual(results["enabled"] as? String, "")
-        harness.unload()
+        try harness.unload()
     }
 
     func testHostEventsReachListeners() async throws {
@@ -145,9 +145,9 @@ final class ChromeBehaviorTests: XCTestCase {
             ])
         try await harness.waitForEvents(of: "result", count: 1, within: .seconds(10))
         let context = try XCTUnwrap(harness.context)
-        harness.hostBridge.send("notifications.onClicked", arguments: ["n1"], to: context)
+        harness.support.bridge.send("notifications.onClicked", arguments: ["n1"], to: context)
         try await harness.waitForEvents(of: "result", count: 2, within: .seconds(10))
         XCTAssertEqual(results(harness)["clicked"] as? String, "n1")
-        harness.unload()
+        try harness.unload()
     }
 }

@@ -52,25 +52,40 @@ final class ExtensionHostBridgeTests: XCTestCase {
         }
     }
 
-    private final class BridgeDelegate: NSObject, WKWebExtensionControllerDelegate {
-        let bridge: ExtensionHostBridge
+    /// The browser's own delegate: it answers the native application "report", which the tests' extensions use.
+    private final class Reporter: NSObject, WKWebExtensionControllerDelegate {
         var reports: [[String: Any]] = []
         var expectation: XCTestExpectation?
-
-        init(bridge: ExtensionHostBridge) { self.bridge = bridge }
 
         func webExtensionController(_ controller: WKWebExtensionController, sendMessage message: Any,
                                     toApplicationWithIdentifier applicationIdentifier: String?,
                                     for extensionContext: WKWebExtensionContext,
                                     replyHandler: @escaping (Any?, (any Error)?) -> Void) {
-            if bridge.handle(message: message, applicationIdentifier: applicationIdentifier, for: extensionContext,
-                             replyHandler: replyHandler) {
-                return
+            guard applicationIdentifier == "report" else {
+                return replyHandler(nil, NSError(domain: "Reporter", code: 1, userInfo: [NSLocalizedDescriptionKey: "Refused by the browser."]))
             }
             if let report = message as? [String: Any] { reports.append(report) }
             expectation?.fulfill()
             replyHandler(nil, nil)
         }
+    }
+
+    /// Loads the extension at `root` through `support` and waits for `count` reports.
+    private func run(_ support: ExtensionSupport, reports count: Int = 1) async throws -> [[String: Any]] {
+        let reporter = Reporter()
+        let controller = WKWebExtensionController(configuration: .nonPersistent())
+        support.attach(controller, delegate: reporter)
+        let patched = root.deletingLastPathComponent().appending(component: "\(root.lastPathComponent)-patched")
+        defer { try? FileManager.default.removeItem(at: patched) }
+        try support.prepare(original: root, into: patched)
+        let context = WKWebExtensionContext(for: try await WKWebExtension(resourceBaseURL: URL(filePath: patched.path, directoryHint: .isDirectory)))
+        let reported = expectation(description: "reports")
+        reported.expectedFulfillmentCount = count
+        reporter.expectation = reported
+        try support.load(context, into: controller)
+        await fulfillment(of: [reported], timeout: 15)
+        try support.detach(controller)
+        return reporter.reports
     }
 
     func testEmptyCommandsEntryGetsDescription() throws {
@@ -84,12 +99,20 @@ final class ExtensionHostBridgeTests: XCTestCase {
         XCTAssertEqual(commands["toggle"]?["description"] as? String, "toggle")
     }
 
-    func testDeclaredPermissionsReadsOriginalBeforePatch() throws {
+    func testRequestedPermissionsLeaveOutWhatThePatchAdded() async throws {
         try write(#"{"manifest_version":3,"name":"A","version":"1","permissions":["storage","tabs"]}"#, to: "manifest.json")
-        XCTAssertEqual(ExtensionCompatibility.declaredPermissions(in: root), ["storage", "tabs"])
         try ExtensionCompatibility.install(in: root, browserName: "Test")
-        // Patched manifest includes nativeMessaging for the host bridge.
-        XCTAssertTrue(ExtensionCompatibility.declaredPermissions(in: root).contains("nativeMessaging"))
+        let patched = try await WKWebExtension(resourceBaseURL: root)
+        XCTAssertTrue(ExtensionCompatibility.isPatched(patched))
+        XCTAssertTrue(patched.requestedPermissions.contains(.nativeMessaging), "The bridge needs it")
+        XCTAssertEqual(ExtensionCompatibility.requestedPermissions(of: patched), [.storage, .tabs])
+    }
+
+    func testRequestedPermissionsKeepNativeMessagingTheExtensionAsksFor() async throws {
+        try write(#"{"manifest_version":3,"name":"A","version":"1","permissions":["nativeMessaging"]}"#, to: "manifest.json")
+        try ExtensionCompatibility.install(in: root, browserName: "Test")
+        let patched = try await WKWebExtension(resourceBaseURL: root)
+        XCTAssertEqual(ExtensionCompatibility.requestedPermissions(of: patched), [.nativeMessaging])
     }
 
     func testHostBridgeAnswersBuiltInAndHostAPIs() async throws {
@@ -139,24 +162,9 @@ final class ExtensionHostBridgeTests: XCTestCase {
               });
             })().catch(e => chrome.runtime.sendNativeMessage('report', { error: String(e) }));
             """, to: "bg.js")
-        try ExtensionCompatibility.install(in: root, browserName: "Test")
-
         let fakeHost = FakeHost()
-        let bridge = ExtensionHostBridge(host: fakeHost)
-        let delegate = BridgeDelegate(bridge: bridge)
-        let controller = WKWebExtensionController(configuration: .init(identifier: UUID()))
-        controller.delegate = delegate
-
-        let ext = try await WKWebExtension(resourceBaseURL: URL(filePath: root.path, directoryHint: .isDirectory))
-        let context = WKWebExtensionContext(for: ext)
-        context.setPermissionStatus(.grantedExplicitly, for: .nativeMessaging)
-
-        let reported = expectation(description: "bridge report")
-        delegate.expectation = reported
-        try controller.load(context)
-        await fulfillment(of: [reported], timeout: 15)
-
-        let report = try XCTUnwrap(delegate.reports.first)
+        let reports = try await run(ExtensionSupport(browserName: "Test", host: fakeHost))
+        let report = try XCTUnwrap(reports.first)
         XCTAssertNil(report["error"], "Unexpected error: \(report["error"] ?? "")")
         XCTAssertEqual(report["lang"] as? String, "en")
         XCTAssertTrue(["active", "idle"].contains(report["idle"] as? String ?? ""))
@@ -172,9 +180,19 @@ final class ExtensionHostBridgeTests: XCTestCase {
         XCTAssertEqual(report["hasClosed"] as? Bool, false)
         XCTAssertEqual(report["unknownPerm"] as? Bool, false)
         XCTAssertEqual(report["bridgePerm"] as? Bool, true)
+    }
 
-        bridge.cleanup(for: context)
-        try controller.unload(context)
+    func testOtherNativeApplicationsGoToTheBrowsersDelegate() async throws {
+        try write(#"{"manifest_version":3,"name":"A","version":"1","background":{"service_worker":"bg.js"},"permissions":["nativeMessaging"]}"#,
+                  to: "manifest.json")
+        try write("""
+            chrome.runtime.sendNativeMessage('com.example.missing', {}).then(
+              () => chrome.runtime.sendNativeMessage('report', { outcome: 'resolved' }),
+              error => chrome.runtime.sendNativeMessage('report', { outcome: error.message }));
+            """, to: "bg.js")
+        let reports = try await run(ExtensionSupport(browserName: "Test"))
+        // ExtensionSupport answers only wek.host; the browser's delegate answers the rest, here with a refusal.
+        XCTAssertEqual(reports.first?["outcome"] as? String, "Invalid call to runtime.sendNativeMessage(). Refused by the browser.")
     }
 
     func testSafariExtensionAppsDiscovery() throws {

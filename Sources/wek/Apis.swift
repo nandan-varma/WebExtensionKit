@@ -22,7 +22,7 @@ struct Apis {
         // Every call has 4 seconds to answer, and the survey makes them one after another.
         try await harness.waitForEvents(of: "apis", count: 3, within: .seconds(150))
         let report = harness.report()
-        harness.unload()
+        try harness.unload()
         return (report, ApiSurvey.table(from: report["events"] as? [[String: Any]] ?? []))
     }
 }

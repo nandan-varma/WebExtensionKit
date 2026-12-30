@@ -6,7 +6,7 @@
  {"name": "Privacy Badger", "id": "pkehgijcmpdhfbdbbnkijodmdjhbjlgp"},
  {"name": "Ghostery", "id": "mlomiejdfkolichcflejclcbmpeaniij"},
  {"name": "Bitwarden", "id": "nngceckbapebfimnlniiiahkandclblb"},
- {"name": "1Password", "id": "aeblfdkhhhdcdjpifhhbdiojplfjncoa", "expect": ["has no native hosts"]},
+ {"name": "1Password", "id": "aeblfdkhhhdcdjpifhhbdiojplfjncoa"},
  {"name": "LastPass", "id": "hdokiejnpimakedhajhdlcegeplioahd"},
  {"name": "Proton Pass", "id": "ghmbeldphafepmbegfdlkpapadhbakde"},
  {"name": "Dashlane", "id": "fdjamakpfbbddfjaooikfcpapjohcfmg"},

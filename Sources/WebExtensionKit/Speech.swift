@@ -10,7 +10,7 @@ import Foundation
 final class Speech: NSObject, AVSpeechSynthesizerDelegate {
     private let synthesizer = AVSpeechSynthesizer()
     private var nextID = 1
-    private var utterances: [ObjectIdentifier: (id: Int, owner: String)] = [:]
+    private var utterances: [ObjectIdentifier: (id: Int, owner: ObjectIdentifier)] = [:]
     private var outcomes: [Int: String] = [:]
     private var waiters: [Int: [CheckedContinuation<String, Never>]] = [:]
 
@@ -23,7 +23,7 @@ final class Speech: NSObject, AVSpeechSynthesizerDelegate {
 
     /// Starts speaking `text` and returns its ID. Without `enqueue` it interrupts whatever is being said.
     func speak(_ text: String, enqueue: Bool, voiceName: String?, language: String?, rate: Double?, pitch: Double?,
-               volume: Double?, owner: String) throws -> Int {
+               volume: Double?, owner: ObjectIdentifier) throws -> Int {
         guard text.count <= 32_768 else { throw ExtensionHostError.invalidArguments("Utterance is longer than 32,768 characters.") }
         if !enqueue, synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
         let utterance = AVSpeechUtterance(string: text)
@@ -51,7 +51,7 @@ final class Speech: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     /// Stops speech `owner` started.
-    func stop(owner: String) {
+    func stop(owner: ObjectIdentifier) {
         guard utterances.values.contains(where: { $0.owner == owner }) else { return }
         synthesizer.stopSpeaking(at: .immediate)
     }

@@ -2,6 +2,7 @@
 // was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import Foundation
+import IOKit.pwr_mgt
 import WebKit
 
 /// The native side of `ChromeCompatibility.js`. Extension calls arrive over WebKit's native messaging under the
@@ -39,12 +40,13 @@ public final class ExtensionHostBridge {
         let url: URL
     }
 
-    var offscreenDocuments: [String: OffscreenDocument] = [:]
-    var powerAssertions: [String: UInt32] = [:]
-    var sidePanels: [String: SidePanelState] = [:]
+    // State is per context, not per extension: each profile's controller has its own context of an extension.
+    var offscreenDocuments: [ObjectIdentifier: OffscreenDocument] = [:]
+    var powerAssertions: [ObjectIdentifier: IOPMAssertionID] = [:]
+    var sidePanels: [ObjectIdentifier: SidePanelState] = [:]
     let speech = Speech()
-    private var eventPorts: [String: [WKWebExtension.MessagePort]] = [:]
-    private var pendingEvents: [String: [[String: Any]]] = [:]
+    private var eventPorts: [ObjectIdentifier: [WKWebExtension.MessagePort]] = [:]
+    private var pendingEvents: [ObjectIdentifier: [[String: Any]]] = [:]
 
     public init(host: (any ExtensionHost)? = nil) {
         self.host = host
@@ -52,7 +54,7 @@ public final class ExtensionHostBridge {
 
     /// Releases what `context` owns here: offscreen documents, power assertions, side panel state and event ports.
     public func cleanup(for context: WKWebExtensionContext) {
-        let key = context.uniqueIdentifier
+        let key = ObjectIdentifier(context)
         offscreenDocuments.removeValue(forKey: key)
         releasePowerAssertion(for: key)
         sidePanels.removeValue(forKey: key)
@@ -109,7 +111,7 @@ public final class ExtensionHostBridge {
     public func handle(port: WKWebExtension.MessagePort, for context: WKWebExtensionContext,
                        completionHandler: @escaping ((any Error)?) -> Void) -> Bool {
         guard port.applicationIdentifier == Self.applicationID else { return false }
-        let key = context.uniqueIdentifier
+        let key = ObjectIdentifier(context)
         eventPorts[key, default: []].append(port)
         port.disconnectHandler = { [weak self, weak port] _ in
             MainActor.assumeIsolated {
@@ -127,7 +129,7 @@ public final class ExtensionHostBridge {
     /// event once its listeners are in place. `arguments` must be JSON-compatible.
     public func send(_ name: String, arguments: [Any], to context: WKWebExtensionContext) {
         let event: [String: Any] = ["event": name, "arguments": arguments]
-        let key = context.uniqueIdentifier
+        let key = ObjectIdentifier(context)
         let ports = (eventPorts[key] ?? []).filter { !$0.isDisconnected }
         guard ports.isEmpty else {
             for port in ports { port.sendMessage(event, completionHandler: nil) }

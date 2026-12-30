@@ -25,7 +25,7 @@ struct Check {
         // An extension has no "done": this is how long it gets to fail after everything above has loaded.
         try await Task.sleep(for: .seconds(seconds))
         let report = harness.report()
-        harness.unload()
+        try harness.unload()
         return report
     }
 }

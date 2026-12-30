@@ -83,7 +83,7 @@ extension ExtensionHostBridge {
                 if let path = params["path"] as? String { state.defaults.path = path }
                 if let enabled = params["enabled"] as? Bool { state.defaults.enabled = enabled }
             }
-            sidePanels[context.uniqueIdentifier] = state
+            sidePanels[ObjectIdentifier(context)] = state
             return NSNull()
         case "sidePanel.getOptions":
             try requirePermission("sidePanel", in: context)
@@ -96,7 +96,7 @@ extension ExtensionHostBridge {
             try requirePermission("sidePanel", in: context)
             var state = sidePanel(for: context)
             if let opens = params["openPanelOnActionClick"] as? Bool { state.opensOnActionClick = opens }
-            sidePanels[context.uniqueIdentifier] = state
+            sidePanels[ObjectIdentifier(context)] = state
             return NSNull()
         case "sidePanel.getPanelBehavior":
             try requirePermission("sidePanel", in: context)
@@ -152,7 +152,7 @@ extension ExtensionHostBridge {
     }
 
     private func sidePanel(for context: WKWebExtensionContext) -> SidePanelState {
-        if let state = sidePanels[context.uniqueIdentifier] { return state }
+        if let state = sidePanels[ObjectIdentifier(context)] { return state }
         let path = (context.webExtension.manifest["side_panel"] as? [String: Any])?["default_path"] as? String
         return SidePanelState(defaults: SidePanelOptions(path: path, enabled: true))
     }

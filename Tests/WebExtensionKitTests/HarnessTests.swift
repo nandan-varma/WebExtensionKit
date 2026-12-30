@@ -48,7 +48,7 @@ final class HarnessTests: XCTestCase {
         XCTAssertTrue((kinds(harness, "error").first?["where"] as? String)?.hasPrefix("content https://example.test") == true, "\(harness.events)")
         // WebKit hides what a content script threw from the page's error event.
         XCTAssertEqual(kinds(harness, "error").first?["message"] as? String, "Script error.")
-        harness.unload()
+        try harness.unload()
     }
 
     func testTabsCreateOpensATabInTheWindow() async throws {
@@ -65,7 +65,7 @@ final class HarnessTests: XCTestCase {
         let title = try await created.webView.evaluateJavaScript("document.title") as? String
         XCTAssertEqual(title, "mine")
         XCTAssertEqual(created.webView.url?.scheme, "webkit-extension")
-        harness.unload()
+        try harness.unload()
     }
 
     func testThePopupOpensAndReportsItsSize() async throws {
@@ -81,6 +81,6 @@ final class HarnessTests: XCTestCase {
         let popup = try XCTUnwrap(harness.report()["popup"] as? [String: Any])
         XCTAssertEqual(popup["size"] as? String, "300x120")
         XCTAssertTrue((popup["url"] as? String)?.hasSuffix("/popup.html") == true)
-        harness.unload()
+        try harness.unload()
     }
 }
