@@ -131,6 +131,8 @@ public final class HarnessTab: NSObject, WKWebExtensionTab, WKNavigationDelegate
     }
 
     public func detectWebpageLocale(for context: WKWebExtensionContext, completionHandler: @escaping (Locale?, (any Error)?) -> Void) {
-        Task { completionHandler(await Language.ofPage(in: webView), nil) }
+        Task {
+            do { completionHandler(try await Language.ofPage(in: webView), nil) } catch { completionHandler(nil, error) }
+        }
     }
 }

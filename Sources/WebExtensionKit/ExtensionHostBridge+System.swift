@@ -179,12 +179,12 @@ public enum Language {
     /// The language of the page in `webView`, as Chrome's `tabs.detectLanguage` finds it: the document's declared
     /// language, else the language of its text. Nil when neither is known. Use it to implement
     /// `WKWebExtensionTab.detectWebpageLocale(for:completionHandler:)`.
-    @MainActor public static func ofPage(in webView: WKWebView) async -> Locale? {
+    @MainActor public static func ofPage(in webView: WKWebView) async throws -> Locale? {
         let script = """
             const lang = (document.documentElement.lang || document.querySelector('meta[http-equiv="content-language" i]')?.content || '').trim();
             return { lang, text: lang ? '' : (document.body?.innerText ?? '').slice(0, 4000) };
             """
-        guard let page = try? await webView.callAsyncJavaScript(script, contentWorld: .defaultClient) as? [String: Any] else { return nil }
+        guard let page = try await webView.callAsyncJavaScript(script, contentWorld: .defaultClient) as? [String: Any] else { return nil }
         if let lang = page["lang"] as? String, !lang.isEmpty {
             return Locale(identifier: lang.split(separator: ",").first.map(String.init) ?? lang)
         }
