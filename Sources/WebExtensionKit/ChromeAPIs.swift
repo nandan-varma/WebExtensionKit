@@ -36,7 +36,7 @@ public enum ChromeAPIs {
     }()
 
     /// The members of each namespace an extension with `permissions` can see on a Mac, as JSON for
-    /// `ExtensionGlobals.js`.
+    /// `Resources/Chrome/members.js`.
     static func membersJSON(for permissions: Set<String>) -> String {
         let visible = namespaces.values.filter { namespace in
             guard namespace.onMac, !namespace.members.isEmpty else { return false }

@@ -7,8 +7,8 @@ import WebKit
 
 /// Makes an unpacked extension written for Chrome run on WebKit. `prepare(original:into:browserName:)` writes a
 /// patched copy that a browser loads with `WKWebExtension(resourceBaseURL:)`, leaving the original as installed:
-/// - `ExtensionGlobals.js` runs first in the background, every extension page and every content script, and
-///   `ChromeCompatibility.js` follows it in the background and pages.
+/// - `chrome.js` runs first in the background and every extension page, and `globals.js`, the part of it every
+///   context needs, first in every content script (see `CompatibilityScripts` and `Resources/Chrome`).
 /// - The manifest loses what WebKit rejects but Chrome accepts: match patterns WebKit can't parse (which make WebKit
 ///   drop the whole entry), commands without a description, and the same content script file listed for one page
 ///   twice (Chrome injects it once).
@@ -33,7 +33,7 @@ public enum ExtensionCompatibility {
 
     public static let folder = "_wek"
     public static let globalsPath = "\(folder)/globals.js"
-    public static let scriptPath = "\(folder)/chrome-compat.js"
+    public static let chromePath = "\(folder)/chrome.js"
     public static let workerName = "wek-background.js"
     static let stampPath = "\(folder)/stamp"
     /// The manifest key that marks a patched copy and records what the patch added.
@@ -70,16 +70,19 @@ public enum ExtensionCompatibility {
         try files.createDirectory(at: scriptFolder, withIntermediateDirectories: false)
 
         let permissions = Set((manifest["permissions"] as? [String] ?? []) + (manifest["optional_permissions"] as? [String] ?? []))
-        try Data(globals.replacingOccurrences(of: "__CHROME_MEMBERS__", with: ChromeAPIs.membersJSON(for: permissions))
-            .replacingOccurrences(of: "__HOST_APP_ID__", with: ExtensionHostBridge.applicationID).utf8)
+        let values = [
+            "__CHROME_MEMBERS__": ChromeAPIs.membersJSON(for: permissions),
+            "__HOST_APP_ID__": ExtensionHostBridge.applicationID,
+            "__BROWSER_NAME__": browserName.replacingOccurrences(of: "'", with: "’"),
+            "__CHROME_VERSION__": ChromeWebStore.chromeVersion,
+            "__GLOBALS_PATH__": globalsPath,
+        ]
+        try Data(CompatibilityScripts.source(of: CompatibilityScripts.everyContext, replacing: values).utf8)
             .write(to: root.appending(path: globalsPath))
-        try Data(script
-            .replacingOccurrences(of: "__BROWSER_NAME__", with: browserName.replacingOccurrences(of: "'", with: "’"))
-            .replacingOccurrences(of: "__HOST_APP_ID__", with: ExtensionHostBridge.applicationID)
-            .replacingOccurrences(of: "__GLOBALS_PATH__", with: globalsPath).utf8)
-            .write(to: root.appending(path: scriptPath))
+        try Data(CompatibilityScripts.source(of: CompatibilityScripts.extensionPages, replacing: values).utf8)
+            .write(to: root.appending(path: chromePath))
 
-        // ChromeCompatibility.js reaches ExtensionHostBridge over native messaging. The marker records what the
+        // chrome.js reaches ExtensionHostBridge over native messaging. The marker records what the
         // patch added, so a browser shows the user only what the extension itself asks for.
         var declared = manifest["permissions"] as? [String] ?? []
         let added = declared.contains("nativeMessaging") ? [] : ["nativeMessaging"]
@@ -91,7 +94,7 @@ public enum ExtensionCompatibility {
                 background["service_worker"] = try wrapWorker(worker, isModule: background["type"] as? String == "module", in: root)
             }
             if let scripts = background["scripts"] as? [String] {
-                background["scripts"] = [globalsPath, scriptPath] + scripts
+                background["scripts"] = [chromePath] + scripts
             }
             manifest["background"] = background
         }
@@ -113,6 +116,7 @@ public enum ExtensionCompatibility {
     }
 
     /// Whether `webExtension` was loaded from a copy `install` patched. Safari web extensions from app bundles aren't.
+    @MainActor
     public static func isPatched(_ webExtension: WKWebExtension) -> Bool {
         webExtension.manifest[markerKey] is [String: Any]
     }
@@ -128,7 +132,7 @@ public enum ExtensionCompatibility {
 
     /// `page` with WebExtensionKit's scripts as the first thing in its head, ahead of the page's own scripts.
     public static func withScriptTag(_ page: String) -> String {
-        let tag = [globalsPath, scriptPath].map { "<script src=\"/\($0)\"></script>" }.joined()
+        let tag = "<script src=\"/\(chromePath)\"></script>"
         // After the doctype at the latest, so the page keeps standards mode.
         for opening in ["<head(\\s[^>]*)?>", "<html(\\s[^>]*)?>", "<!doctype[^>]*>"] {
             if let open = page.range(of: opening, options: [.regularExpression, .caseInsensitive]) {
@@ -146,8 +150,7 @@ public enum ExtensionCompatibility {
         var hash = SHA256()
         // The leading number stands for `install`'s Swift side: bump it whenever `install` writes something different.
         hash.update(data: Data("4|\(browserName)|".utf8))
-        hash.update(data: Data(globals.utf8))
-        hash.update(data: Data(script.utf8))
+        hash.update(data: Data(CompatibilityScripts.all.utf8))
         let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]
         let base = original.standardizedFileURL.path
         guard let walker = FileManager.default.enumerator(at: original, includingPropertiesForKeys: keys) else {
@@ -176,14 +179,14 @@ public enum ExtensionCompatibility {
         guard !FileManager.default.fileExists(atPath: root.appending(path: loaderPath).path) else {
             throw Error.nameTaken(loaderPath)
         }
-        let paths = try [globalsPath, scriptPath, path].map { try jsString("/\($0)") }
+        let paths = try [chromePath, path].map { try jsString("/\($0)") }
         let loader: String
         if isModule {
             loader = paths.map { "import \($0);\n" }.joined()
         } else {
             let scripts = try jsString(scriptFiles(in: root).sorted().joined(separator: "\n"))
             loader = """
-                importScripts(\(paths[0]), \(paths[1]));
+                importScripts(\(paths[0]));
                 // WebKit runs queued promise jobs inside importScripts; Chrome doesn't. A script that probes for an
                 // optional file (Tampermonkey's importScripts("/test.js")) then sees its startup turn end early, so
                 // a file the extension doesn't have fails here, as in Chrome, without reaching WebKit.
@@ -200,7 +203,7 @@ public enum ExtensionCompatibility {
                     return load(...urls);
                   };
                 })();
-                importScripts(\(paths[2]));
+                importScripts(\(paths[1]));
 
                 """
         }
@@ -241,17 +244,5 @@ public enum ExtensionCompatibility {
         var path = path
         while path.hasPrefix("/") || path.hasPrefix("./") { path.removeFirst(path.hasPrefix("/") ? 1 : 2) }
         return path
-    }
-
-    private static let script = resource("ChromeCompatibility")
-        .replacingOccurrences(of: "__CHROME_VERSION__", with: ChromeWebStore.chromeVersion)
-    private static let globals = resource("ExtensionGlobals")
-
-    private static func resource(_ name: String) -> String {
-        guard let url = Bundle.module.url(forResource: name, withExtension: "js"),
-              let source = try? String(contentsOf: url, encoding: .utf8) else {
-            fatalError("\(name).js is missing from WebExtensionKit's bundle")
-        }
-        return source
     }
 }

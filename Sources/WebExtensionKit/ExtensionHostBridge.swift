@@ -5,7 +5,7 @@ import Foundation
 import IOKit.pwr_mgt
 import WebKit
 
-/// The native side of `ChromeCompatibility.js`. Extension calls arrive over WebKit's native messaging under the
+/// The native side of the compatibility scripts (`Resources/Chrome/host.js`). Extension calls arrive over WebKit's native messaging under the
 /// reserved application ID `wek.host` and go to macOS services (offscreen documents, `idle`, `power`, `system.*`,
 /// `tts`, `fontSettings`, `i18n.detectLanguage`), to state the bridge keeps (`sidePanel`), or to the browser's
 /// `ExtensionHost` (notifications, tab groups, the side panel itself, bookmarks, history, downloads, sessions,

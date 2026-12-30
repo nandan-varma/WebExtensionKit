@@ -13,7 +13,7 @@ import WebKit
 ///     try support.load(context, into: controller)
 ///
 /// `attach` puts a delegate in front of the browser's own. It answers what WebExtensionKit owns, the native
-/// messaging that carries `ChromeCompatibility.js`'s calls to `bridge`, and passes every other call to the
+/// messaging that carries the compatibility scripts' calls to `bridge`, and passes every other call to the
 /// browser's delegate. A native application the browser doesn't answer for fails as in Chrome when the
 /// application isn't installed.
 @MainActor

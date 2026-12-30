@@ -19,7 +19,7 @@ public enum Probe {
         try Data(script.utf8).write(to: root.appending(path: path))
 
         if var background = manifest["background"] as? [String: Any] {
-            if var scripts = background["scripts"] as? [String], let index = scripts.firstIndex(of: ExtensionCompatibility.scriptPath) {
+            if var scripts = background["scripts"] as? [String], let index = scripts.firstIndex(of: ExtensionCompatibility.chromePath) {
                 scripts.insert(path, at: index + 1)
                 background["scripts"] = scripts
                 manifest["background"] = background
@@ -37,7 +37,7 @@ public enum Probe {
         try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .withoutEscapingSlashes]).write(to: manifestURL)
 
         // Pages and a worker loader load the probe where they load WebExtensionKit's compatibility script.
-        let compat = "/\(ExtensionCompatibility.scriptPath)"
+        let compat = "/\(ExtensionCompatibility.chromePath)"
         guard let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) else { return }
         for case let url as URL in walker {
             switch url.lastPathComponent {

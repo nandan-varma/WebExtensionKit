@@ -165,7 +165,7 @@ extension ExtensionHostBridge {
 
     // MARK: Positions
 
-    /// The tab at `position` (`{ window, index, url }` from `ChromeCompatibility.js`).
+    /// The tab at `position` (`{ window, index, url }` from `Resources/Chrome/positions.js`).
     func tab(at position: Any, in context: WKWebExtensionContext) throws -> any WKWebExtensionTab {
         guard let position = position as? [String: Any], let windowIndex = position["window"] as? Int, let index = position["index"] as? Int else {
             throw ExtensionHostError.invalidArguments("Invalid tab.")

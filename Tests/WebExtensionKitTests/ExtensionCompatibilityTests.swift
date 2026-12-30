@@ -33,7 +33,7 @@ final class ExtensionCompatibilityTests: XCTestCase {
     // MARK: Patching
 
     func testScriptTagGoesFirstInTheHead() {
-        let tag = "<script src=\"/_wek/globals.js\"></script><script src=\"/_wek/chrome-compat.js\"></script>"
+        let tag = "<script src=\"/_wek/chrome.js\"></script>"
         XCTAssertEqual(ExtensionCompatibility.withScriptTag("<html><head lang=\"en\"><script src=a.js></script></head></html>"),
                        "<html><head lang=\"en\">\(tag)<script src=a.js></script></head></html>")
         XCTAssertEqual(ExtensionCompatibility.withScriptTag("<HTML><body></body></HTML>"), "<HTML>\(tag)<body></body></HTML>")
@@ -47,17 +47,17 @@ final class ExtensionCompatibilityTests: XCTestCase {
         let background = try XCTUnwrap(try manifest()["background"] as? [String: Any])
         XCTAssertEqual(background["service_worker"] as? String, "js/wek-background.js")
         let loader = try read("js/wek-background.js")
-        XCTAssertTrue(loader.hasPrefix("importScripts(\"/_wek/globals.js\", \"/_wek/chrome-compat.js\");\n"), loader)
+        XCTAssertTrue(loader.hasPrefix("importScripts(\"/_wek/chrome.js\");\n"), loader)
         XCTAssertTrue(loader.hasSuffix("importScripts(\"/js/bg.js\");\n"), loader)
         XCTAssertTrue(loader.contains("js/bg.js\".split('\\n')"), "The loader knows the extension's scripts")
-        XCTAssertTrue(try read("_wek/chrome-compat.js").contains("const CHROME_VERSION = '\(ChromeWebStore.chromeVersion)'"))
+        XCTAssertTrue(try read("_wek/chrome.js").contains("const CHROME_VERSION = '\(ChromeWebStore.chromeVersion)'"))
     }
 
     func testModuleWorkerImportsTheScriptFirst() throws {
         try write(#"{"manifest_version":3,"name":"A","version":"1","background":{"service_worker":"bg.js","type":"module"}}"#, to: "manifest.json")
         try write("", to: "bg.js")
         try ExtensionCompatibility.install(in: root, browserName: "Test")
-        XCTAssertEqual(try read("wek-background.js"), "import \"/_wek/globals.js\";\nimport \"/_wek/chrome-compat.js\";\nimport \"/bg.js\";\n")
+        XCTAssertEqual(try read("wek-background.js"), "import \"/_wek/chrome.js\";\nimport \"/bg.js\";\n")
     }
 
     func testBackgroundScriptsAndPagesGetTheScriptButSandboxedPagesDont() throws {
@@ -67,14 +67,14 @@ final class ExtensionCompatibilityTests: XCTestCase {
         try write("<html><head></head></html>", to: "sandbox.html")
         try ExtensionCompatibility.install(in: root, browserName: "Test")
         let background = try XCTUnwrap(try manifest()["background"] as? [String: Any])
-        XCTAssertEqual(background["scripts"] as? [String], ["_wek/globals.js", "_wek/chrome-compat.js", "a.js", "b.js"])
-        XCTAssertTrue(try read("popup/popup.html").contains("/_wek/chrome-compat.js"))
+        XCTAssertEqual(background["scripts"] as? [String], ["_wek/chrome.js", "a.js", "b.js"])
+        XCTAssertTrue(try read("popup/popup.html").contains("/_wek/chrome.js"))
         XCTAssertEqual(try read("sandbox.html"), "<html><head></head></html>")
     }
 
     func testScriptTagGoesAfterTheDoctypeWithoutAHead() {
         XCTAssertEqual(ExtensionCompatibility.withScriptTag("<!DOCTYPE html><p>x"),
-                       "<!DOCTYPE html><script src=\"/_wek/globals.js\"></script><script src=\"/_wek/chrome-compat.js\"></script><p>x")
+                       "<!DOCTYPE html><script src=\"/_wek/chrome.js\"></script><p>x")
     }
 
     func testWorkerPathIsQuotedAsAString() throws {
@@ -109,13 +109,13 @@ final class ExtensionCompatibilityTests: XCTestCase {
         try ExtensionCompatibility.prepare(original: root, into: loaded, browserName: "Test")
         XCTAssertEqual(try read("manifest.json"), original)
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appending(component: "_wek").path))
-        XCTAssertTrue(FileManager.default.fileExists(atPath: loaded.appending(path: "_wek/chrome-compat.js").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: loaded.appending(path: "_wek/chrome.js").path))
 
         // Preparing again starts from the original, so it never patches twice.
         try write("changed", to: "bg.js")
         try ExtensionCompatibility.prepare(original: root, into: loaded, browserName: "Newer")
         XCTAssertEqual(try String(contentsOf: loaded.appending(component: "bg.js"), encoding: .utf8), "changed")
-        XCTAssertTrue(try String(contentsOf: loaded.appending(path: "_wek/chrome-compat.js"), encoding: .utf8).contains("const BROWSER = 'Newer'"))
+        XCTAssertTrue(try String(contentsOf: loaded.appending(path: "_wek/chrome.js"), encoding: .utf8).contains("const BROWSER = 'Newer'"))
     }
 
     func testPreparingAnUnchangedExtensionKeepsItsCopy() throws {
