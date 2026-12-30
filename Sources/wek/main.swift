@@ -10,13 +10,13 @@ let usage = """
 
     Downloads (for a store ID), unpacks and patches the extension, grants everything it asks for, loads it after
     WebKit's 5-second launch window so it gets runtime.onInstalled, and prints a JSON report of what it threw,
-    rejected or logged as an error. --url opens a web page in a tab so content scripts run, --page opens one of
-    the extension's own pages (popup.html) in a tab, --popup clicks its toolbar button and --options opens its
-    options page.
+    rejected or logged as an error. It opens a sample sign-in page so content scripts do their work; --url opens
+    real pages instead. --page opens one of the extension's own pages (popup.html) in a tab, --popup clicks its
+    toolbar button (a popup that shows nothing fails) and --options opens its options page.
 
     usage: wek top [<name or ID>] [--seconds <n>] [--json]
 
-    Runs check, with a web page and the popup open, over a fixed list of popular store extensions and prints
+    Runs check, with the sample page and the popup open, over a fixed list of popular store extensions and prints
     which pass and the first error of each that doesn't.
 
     usage: wek apis [--json]

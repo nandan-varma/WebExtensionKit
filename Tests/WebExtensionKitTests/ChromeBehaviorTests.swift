@@ -196,6 +196,84 @@ final class ChromeBehaviorTests: XCTestCase {
         try harness.unload()
     }
 
+    func testSchedulerRunsTasksByPriorityAsInChrome() async throws {
+        let harness = try await loaded(manifest: """
+            {"manifest_version":3,"name":"A","description":"d","version":"1","background":{"service_worker":"bg.js"}}
+            """, files: [
+                "bg.js": Self.report + """
+                    (async () => {
+                      const order = [];
+                      const log = name => () => { order.push(name); return name; };
+                      const controller = new TaskController({ priority: 'background' });
+                      const aborted = new AbortController();
+                      const tasks = [
+                        scheduler.postTask(log('background'), { priority: 'background' }),
+                        scheduler.postTask(log('raised'), { signal: controller.signal }),
+                        scheduler.postTask(log('visible 1')),
+                        scheduler.postTask(log('blocking'), { priority: 'user-blocking' }),
+                        scheduler.postTask(log('visible 2'), { priority: 'user-visible' }),
+                        scheduler.postTask(log('delayed'), { delay: 30, priority: 'user-blocking' }),
+                        scheduler.postTask(log('aborted'), { signal: aborted.signal }).catch(error => `rejected ${error.name}`),
+                      ];
+                      let change = '';
+                      controller.signal.onprioritychange = event => { change = `${event.previousPriority} > ${controller.signal.priority}`; };
+                      controller.setPriority('user-blocking');
+                      aborted.abort();
+                      const yielded = scheduler.yield().then(() => order.push('yield'));
+                      const results = await Promise.all(tasks);
+                      await yielded;
+                      const invalid = await scheduler.postTask(() => {}, { priority: 'soon' }).catch(error => error.name);
+                      report({
+                        order: order.join(', '), aborted: results[6], change, invalid,
+                        taskSignal: controller.signal instanceof TaskSignal, value: results[3],
+                      });
+                    })();
+                    """,
+            ])
+        try await harness.waitForEvents(of: "result", count: 1, within: .seconds(10))
+        let results = results(harness)
+        XCTAssertEqual(results["order"] as? String,
+                       "raised, blocking, yield, visible 1, visible 2, background, delayed",
+                       "Highest priority first; within one, the order tasks were posted, even when a signal raised one later; a yield ahead of its priority's tasks; a delay after it")
+        XCTAssertEqual(results["aborted"] as? String, "rejected AbortError")
+        XCTAssertEqual(results["change"] as? String, "background > user-blocking")
+        XCTAssertEqual(results["invalid"] as? String, "TypeError")
+        XCTAssertEqual(results["taskSignal"] as? Bool, true)
+        XCTAssertEqual(results["value"] as? String, "blocking", "postTask resolves with what the callback returns")
+        XCTAssertEqual(harness.report()["contextErrors"] as? [String], [])
+        try harness.unload()
+    }
+
+    func testEyeDropperFollowsChromesRulesInExtensionPages() async throws {
+        let harness = try await loaded(manifest: """
+            {"manifest_version":3,"name":"A","description":"d","version":"1","background":{"service_worker":"bg.js"}}
+            """, files: [
+                "bg.js": "",
+                "page.html": "<html><head></head><body><script src=page.js></script></body></html>",
+                "page.js": Self.report + """
+                    (async () => {
+                      const outcome = promise => promise.then(() => 'opened', error => `${error.name}: ${error.message}`);
+                      const name = promise => promise.then(() => 'opened', error => error.name);
+                      const aborted = AbortSignal.abort();
+                      report({
+                        type: typeof EyeDropper,
+                        // Never opens the sampler: a page load is no user gesture, and an aborted signal stops first.
+                        gesture: await outcome(new EyeDropper().open()),
+                        aborted: await name(new EyeDropper().open({ signal: aborted })),
+                      });
+                    })();
+                    """,
+            ])
+        try await harness.openPage("page.html")
+        try await harness.waitForEvents(of: "result", count: 1, within: .seconds(10))
+        let results = results(harness)
+        XCTAssertEqual(results["type"] as? String, "function")
+        XCTAssertEqual(results["gesture"] as? String,
+                       "NotAllowedError: Failed to execute 'open' on 'EyeDropper': EyeDropper::open() requires user gesture.")
+        XCTAssertEqual(results["aborted"] as? String, "AbortError", "Rejects with the signal's reason")
+        try harness.unload()
+    }
+
     func testConsoleErrorsAndRejectionsReachTheBrowserOnce() async throws {
         let harness = try await loaded(manifest: """
             {"manifest_version":3,"name":"A","description":"d","version":"1","background":{"service_worker":"bg.js"}}

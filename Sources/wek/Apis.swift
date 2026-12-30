@@ -23,6 +23,10 @@ struct Apis {
         try await harness.waitForEvents(of: "apis", count: 3, within: .seconds(150))
         let report = harness.report()
         try harness.unload()
-        return (report, ApiSurvey.table(from: report["events"] as? [[String: Any]] ?? []))
+        let platform = try await WebPlatformSurvey.run()
+        var full = report
+        full["webPlatformMissing"] = platform
+        return (full, ApiSurvey.table(from: report["events"] as? [[String: Any]] ?? [])
+            + "\n\nWEB PLATFORM (missing after WebExtensionKit's patch)\n" + WebPlatformSurvey.table(platform))
     }
 }

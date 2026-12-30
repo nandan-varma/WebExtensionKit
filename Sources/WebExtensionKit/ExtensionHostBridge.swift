@@ -95,7 +95,7 @@ public final class ExtensionHostBridge {
     private func dispatch(method: String, params: [String: Any], context: WKWebExtensionContext) async throws -> Any {
         let namespace = method.split(separator: ".").first.map(String.init) ?? method
         switch namespace {
-        case "offscreen", "runtime", "i18n", "idle", "power", "system", "tts", "fontSettings":
+        case "offscreen", "runtime", "i18n", "idle", "power", "system", "tts", "fontSettings", "eyeDropper":
             return try await system(method, params, context)
         case "tabs", "tabGroups", "sidePanel":
             return try await tabs(method, params, context)

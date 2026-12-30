@@ -138,6 +138,17 @@ extension ExtensionHostBridge {
             try requirePermission("fontSettings", in: context)
             return NSFontManager.shared.availableFontFamilies.map { ["fontId": $0, "displayName": $0] }
 
+        // MARK: EyeDropper
+        case "eyeDropper.open":
+            // The sampler can't be cancelled from code; an aborted open ignores the answer.
+            let color: NSColor? = await withCheckedContinuation { continuation in
+                NSColorSampler().show { continuation.resume(returning: $0) }
+            }
+            guard let rgb = color?.usingColorSpace(.sRGB) else { return NSNull() }
+            let channels = [rgb.redComponent, rgb.greenComponent, rgb.blueComponent]
+                .map { String(format: "%02x", min(255, max(0, Int(($0 * 255).rounded())))) }
+            return "#" + channels.joined()
+
         default:
             throw ExtensionHostError.unsupported(method)
         }

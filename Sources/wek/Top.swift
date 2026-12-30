@@ -36,9 +36,10 @@ struct Top {
         do {
             try await harness.prepare()
             try await harness.load()
-            await harness.open(URL(string: "https://example.com")!)
+            await harness.openSamplePage()
             if harness.hasPopup { try harness.openPopup() }
             try await Task.sleep(for: .seconds(seconds))
+            try await harness.inspectPopup()
             report = harness.report()
         } catch {
             report = ["id": entry.id, "name": entry.name, "ok": false, "firstError": error.localizedDescription]
@@ -52,7 +53,7 @@ struct Top {
         let events = report["events"] as? [[String: Any]] ?? []
         let data = (try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data()
         return Outcome(entry: entry, ok: report["ok"] as? Bool == true, firstError: report["firstError"] as? String ?? "",
-                       consoleNotes: events.filter { ["warn", "error"].contains($0["kind"] as? String) }.count, report: data)
+                       consoleNotes: events.filter { ["error", "rejection"].contains($0["kind"] as? String) }.count, report: data)
     }
 
     static func table(_ outcomes: [Outcome]) -> String {

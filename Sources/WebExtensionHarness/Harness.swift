@@ -14,6 +14,7 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
         case noPopup
         case timedOut(String)
         case noOptionsPage
+        case unreadablePopup(String)
 
         public var errorDescription: String? {
             switch self {
@@ -21,6 +22,7 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
             case .noPopup: "The extension has no action popup."
             case .timedOut(let what): "Timed out waiting for \(what)."
             case .noOptionsPage: "The extension has no options page."
+            case .unreadablePopup(let reason): "Couldn’t read what the popup shows: \(reason)"
             }
         }
     }
@@ -44,6 +46,7 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
     private var root: URL?
     private var popupWindow: NSWindow?
     private var popupContent: NSViewController?
+    private weak var popupWebView: WKWebView?
     private var eventWaiters: [(kind: String, count: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
     public init(source: String) {
@@ -126,6 +129,20 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
         return tab
     }
 
+    /// Where `openSamplePage()` puts the sample page: an https site, so content scripts for real sites run there.
+    public static let samplePageURL = URL(string: "https://accounts.example.com/sign-in")!
+
+    /// Opens the sample page in the active tab: sign-in and sign-up forms, a search box, editable text, links and
+    /// media, and a form added after load, so content scripts do their work, not just start.
+    @discardableResult
+    public func openSamplePage() async -> HarnessTab? {
+        guard let url = Bundle.module.url(forResource: "SamplePage", withExtension: "html"),
+              let html = try? String(contentsOf: url, encoding: .utf8) else {
+            fatalError("SamplePage.html is missing from the harness bundle")
+        }
+        return await open(html: html, baseURL: Self.samplePageURL)
+    }
+
     /// Opens one of the extension's own pages, such as `popup.html`, in a new tab.
     public func openPage(_ path: String) async throws {
         guard let context else { preconditionFailure("prepare() first") }
@@ -155,6 +172,28 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
         }
     }
 
+    /// Records what the open popup shows: how many elements are laid out with a size and how much text. The report
+    /// fails a popup that shows nothing, which an extension does when it breaks without throwing.
+    public func inspectPopup() async throws {
+        guard popup != nil, let webView = popupWebView else { return }
+        let script = """
+            const shown = [...(document.body?.querySelectorAll('*') ?? [])].filter(element => {
+              const box = element.getBoundingClientRect();
+              const style = getComputedStyle(element);
+              return box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && style.opacity !== '0'
+                && (element.childElementCount === 0 || [...element.childNodes].some(node => node.nodeType === 3 && node.textContent.trim()));
+            });
+            return { elements: shown.length, text: (document.body?.innerText ?? '').trim().length };
+            """
+        do {
+            let shown = try await webView.callAsyncJavaScript(script, contentWorld: .defaultClient) as? [String: Any]
+            popup?["shownElements"] = shown?["elements"] ?? 0
+            popup?["shownText"] = shown?["text"] ?? 0
+        } catch {
+            throw Failure.unreadablePopup(error.localizedDescription)
+        }
+    }
+
     /// The JSON-ready outcome of the run.
     public func report() -> [String: Any] {
         guard let webExtension, let context else { preconditionFailure("prepare() first") }
@@ -179,7 +218,10 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
         let errors = ((report["manifestErrors"] as! [String]) + (report["contextErrors"] as! [String])
             + events.filter { ["error", "rejection"].contains($0["kind"] as? String) }.map { "\($0["where"] ?? ""): \($0["message"] ?? "")" })
             .filter { failure in !expected.contains { failure.localizedCaseInsensitiveContains($0) } }
-        let failures = errors.filter { error in !Self.chromeErrors.contains { error.contains($0) } }
+        var failures = errors.filter { error in !Self.chromeErrors.contains { error.contains($0) } }
+        if (report["popup"] as? [String: Any])?["shownElements"] as? Int == 0 {
+            failures.insert("The popup shows nothing.", at: 0)
+        }
         report["chromeErrors"] = errors.filter { error in Self.chromeErrors.contains { error.contains($0) } }
         report["ok"] = failures.isEmpty
         if let first = failures.first { report["firstError"] = String(first.prefix(300)) }
@@ -376,6 +418,7 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
         popupWindow = window
         popup = ["url": action.popupWebView?.url?.absoluteString ?? ""]
         popupContent = content
+        popupWebView = action.popupWebView
         record(["kind": "popup"])
         completionHandler(nil)
     }

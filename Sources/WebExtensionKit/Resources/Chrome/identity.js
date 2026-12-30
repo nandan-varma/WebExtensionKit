@@ -2,9 +2,7 @@
 // was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 // Extension pages and the background identify as the Chrome release the store served the extension to: user agent,
-// appVersion and userAgentData. Content scripts see the page's real user agent.
-// Extension pages and the background identify as the Chrome release the store served the extension to.
-// Content scripts see the page's real user agent.
+// appVersion and userAgentData. Content scripts keep the page's real identity, as the site sees it.
 if (location.protocol === 'webkit-extension:') {
   const major = CHROME_VERSION.split('.')[0];
   const userAgent = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${CHROME_VERSION} Safari/537.36`;

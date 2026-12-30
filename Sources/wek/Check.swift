@@ -18,12 +18,14 @@ struct Check {
         let harness = Harness(source: source)
         try await harness.prepare()
         try await harness.load()
+        if urls.isEmpty { await harness.openSamplePage() }
         for url in urls { await harness.open(url) }
         if let page { try await harness.openPage(page) }
         if popup { try harness.openPopup() }
         if options { try harness.openOptions() }
         // An extension has no "done": this is how long it gets to fail after everything above has loaded.
         try await Task.sleep(for: .seconds(seconds))
+        try await harness.inspectPopup()
         let report = harness.report()
         try harness.unload()
         return report

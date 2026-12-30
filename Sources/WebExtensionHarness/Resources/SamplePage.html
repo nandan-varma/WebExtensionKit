@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- The page `wek` opens by default, at Harness.samplePageURL: the things content scripts look for on real sites
+     (sign-in and sign-up forms, a search box, editable text, links and media), plus a form added after load, so
+     an extension's page logic runs, not just its startup. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sign in · Example Accounts</title>
+  <style>
+    body { font: 15px -apple-system, sans-serif; margin: 40px auto; max-width: 640px; }
+    form { display: grid; gap: 8px; margin-bottom: 32px; }
+  </style>
+</head>
+<body>
+  <header>
+    <nav><a href="/">Home</a> <a href="/help">Help</a> <a href="https://example.org/">Example.org</a></nav>
+    <form role="search" action="/search"><input type="search" name="q" placeholder="Search" aria-label="Search"></form>
+  </header>
+  <main>
+    <h1>Sign in to Example</h1>
+    <form id="sign-in" action="/session" method="post" autocomplete="on">
+      <label>Email <input type="email" name="email" autocomplete="username" required></label>
+      <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+      <label><input type="checkbox" name="remember"> Keep me signed in</label>
+      <button type="submit">Sign in</button>
+    </form>
+    <h2>Create an account</h2>
+    <form id="sign-up" action="/account" method="post">
+      <label>Name <input type="text" name="name" autocomplete="name"></label>
+      <label>Email <input type="email" name="email" autocomplete="email"></label>
+      <label>New password <input type="password" name="new-password" autocomplete="new-password"></label>
+      <label>Phone <input type="tel" name="phone" autocomplete="tel"></label>
+      <button type="submit">Create account</button>
+    </form>
+    <h2>Feedback</h2>
+    <textarea name="feedback" rows="3" cols="60">Some text to check, with a speling mistake.</textarea>
+    <div contenteditable="true">An editable paragraph.</div>
+    <article>
+      <p>An article paragraph with a <a href="https://example.com/more">link</a> and an image.</p>
+      <img alt="Placeholder" width="120" height="60" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+      <video width="160" height="90" muted></video>
+    </article>
+  </main>
+  <script>
+    // Sites add forms after load, as single-page apps do.
+    setTimeout(() => {
+      const form = document.createElement('form');
+      form.id = 'added-later';
+      form.innerHTML = '<input type="text" name="username" autocomplete="username"><input type="password" name="password"><button>Continue</button>';
+      document.querySelector('main').append(form);
+      document.querySelector('#sign-up').remove();
+    }, 500);
+  </script>
+</body>
+</html>
