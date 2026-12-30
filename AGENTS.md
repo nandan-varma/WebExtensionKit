@@ -24,7 +24,7 @@
   4. Add the check, then run `swift test`.
 - WebKit facts the package relies on:
   - Contexts loaded in a controller's first 5 seconds get `runtime.onStartup` instead of `runtime.onInstalled`.
-  - WebKit has no `requestIdleCallback`, `scheduler` or `EyeDropper` (`idle-callbacks.js`, `scheduler.js`, `eye-dropper.js`). `WebPlatformTests` lists the rest.
+  - WebKit has no `requestIdleCallback`, `scheduler` or `EyeDropper` (`idle-callbacks.js`, `scheduler.js`, `eye-dropper.js`), and before macOS 27 no `ReadableStream.from` (`readable-stream-from.js`). `WebPlatformTests` lists the rest. CI runs an older macOS than development Macs, so it catches features only newer WebKit has; a module that fills one in needs a test that removes WebKit's own first.
   - WebKit records a `console.error` as a context error located at its caller, which is `diagnostics.js`'s wrapper (`_wek/chrome.js`); the extension's own frame is in the diagnostic's stack.
   - WebKit loads an action popup and runs its script before asking the browser to present it, and asking `Action.popupWebView` after the popup closed makes a new web view.
   - An extension's service worker never sees `fetch` events for the extension's own URLs, so a resource it serves itself (Proton Pass's `/api-proxy/` logos) is "not found".

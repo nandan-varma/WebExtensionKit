@@ -293,4 +293,40 @@ final class ExtensionCompatibilityTests: XCTestCase {
         XCTAssertEqual(reporter.reports.first?["reply"] as? String, "pong")
         try controller.unload(context)
     }
+
+    /// The web platform layer's ReadableStream.from, run where WebKit's own is removed, as on macOS 26.
+    func testReadableStreamFromFollowsTheStreamsSpec() async throws {
+        let page = WKWebView()
+        page.loadHTMLString("<title>streams</title>", baseURL: URL(string: "https://example.test/"))
+        while page.isLoading { try await Task.sleep(for: .milliseconds(20)) }
+        _ = try await page.evaluateJavaScript("delete ReadableStream.from; "
+            + CompatibilityScripts.source(of: ["readable-stream-from"], replacing: [:]))
+        let json = try await page.callAsyncJavaScript("""
+            const read = async stream => {
+              const reader = stream.getReader(), values = [];
+              for (;;) { const { done, value } = await reader.read(); if (done) return values; values.push(value); }
+            };
+            async function* letters() { yield 'a'; yield 'b'; }
+            let returned;
+            const endless = { [Symbol.asyncIterator]: () => ({
+              next: async () => ({ done: false, value: 1 }),
+              return: async reason => { returned = reason; return { done: true }; },
+            }) };
+            await ReadableStream.from(endless).cancel('stop');
+            let notIterable;
+            try { ReadableStream.from(5); } catch (error) { notIterable = error.constructor.name; }
+            return JSON.stringify({
+              filledIn: !String(ReadableStream.from).includes('[native code]'),
+              sync: await read(ReadableStream.from([1, Promise.resolve(2), 3])),
+              async: await read(ReadableStream.from(letters())),
+              returned, notIterable,
+            });
+            """, contentWorld: .page) as? String
+        let result = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(try XCTUnwrap(json).utf8)) as? [String: Any])
+        XCTAssertEqual(result["filledIn"] as? Bool, true)
+        XCTAssertEqual(result["sync"] as? [Int], [1, 2, 3], "A sync iterable's values are awaited")
+        XCTAssertEqual(result["async"] as? [String], ["a", "b"])
+        XCTAssertEqual(result["returned"] as? String, "stop", "Cancelling calls the iterator's return()")
+        XCTAssertEqual(result["notIterable"] as? String, "TypeError")
+    }
 }

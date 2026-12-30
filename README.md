@@ -75,7 +75,7 @@ the `WebExtensionKit` subsystem, with the extension named. Implement
 - An extension's service worker doesn't receive `fetch` events for the extension's own URLs, so files it serves
   itself, rather than from its folder, don't load.
 - Web features Chrome has and WebKit lacks are added where they can be (`requestIdleCallback`, `scheduler`,
-  `EyeDropper`). The rest, with the reason for each, are the `limitations` in
+  `EyeDropper`, `ReadableStream.from`). The rest, with the reason for each, are the `limitations` in
   [`WebPlatform.json`](Sources/WebExtensionHarness/Resources/WebPlatform.json), which `swift test` keeps current.
 - `declarativeNetRequest` runs on WebKit's content blocker, which doesn't support every regular expression Chrome
   does. Rules WebKit can't run are skipped with a warning.

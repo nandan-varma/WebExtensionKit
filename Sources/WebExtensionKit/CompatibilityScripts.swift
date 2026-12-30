@@ -10,7 +10,7 @@ import Foundation
 /// - Chrome's extension APIs, on top of `core`, which runs once per context.
 enum CompatibilityScripts {
     /// Web platform features Chrome has and WebKit lacks. Each module adds only what is missing.
-    static let webPlatform = ["idle-callbacks", "scheduler"]
+    static let webPlatform = ["idle-callbacks", "scheduler", "readable-stream-from"]
 
     /// What runs before an extension's script in the page's own world (`"world": "MAIN"`).
     static let pageWorld = webPlatform
