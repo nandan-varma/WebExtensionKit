@@ -226,7 +226,7 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
             + events.filter { ["error", "rejection"].contains($0["kind"] as? String) }.map { "\($0["where"] ?? ""): \($0["message"] ?? "")" })
             .filter { failure in !expected.contains { failure.localizedCaseInsensitiveContains($0) } }
         var failures = errors.filter { error in !Self.chromeErrors.contains { error.contains($0) } }
-        if (report["popup"] as? [String: Any])?["shownElements"] as? Int == 0 {
+        if let popup = report["popup"] as? [String: Any], popup["shownElements"] as? Int == 0, popup["shownText"] as? Int == 0 {
             failures.insert("The popup shows nothing.", at: 0)
         }
         report["chromeErrors"] = errors.filter { error in Self.chromeErrors.contains { error.contains($0) } }
@@ -240,10 +240,11 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
     public var expected: [String] = []
 
     /// Errors Chrome raises in the same situation, which the report lists as `chromeErrors` instead of failures:
-    /// a message sent where nothing listens (a tab without the content script, a popup that isn't open) is rejected
-    /// in Chrome as well.
+    /// a message or port sent where nothing listens (a tab without the content script, a popup that isn't open)
+    /// fails in Chrome as well, and WebKit records the port's failure in its own words.
     /// The harness has no native applications, like a Mac without the extension's companion app.
-    public static let chromeErrors = ["Could not establish connection. Receiving end does not exist.", ExtensionSupport.nativeHostNotFound]
+    public static let chromeErrors = ["Could not establish connection. Receiving end does not exist.",
+                                      "No runtime.onConnect listeners found.", ExtensionSupport.nativeHostNotFound]
 
     public func unload() throws {
         if let context, context.isLoaded { try support.unload(context, from: controller) }
@@ -345,7 +346,12 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
     // MARK: ExtensionHost
 
     public func extensionContext(_ context: WKWebExtensionContext, didReport diagnostic: ExtensionDiagnostic) {
-        record(["kind": diagnostic.kind == .rejection ? "rejection" : "error", "where": diagnostic.location,
+        let kind = switch diagnostic.kind {
+        case .error, .consoleError: "error"
+        case .rejection: "rejection"
+        case .consoleWarning: "warning"
+        }
+        record(["kind": kind, "where": diagnostic.location,
                 "message": diagnostic.message])
     }
 

@@ -63,12 +63,14 @@ final class ChromeBehaviorTests: XCTestCase {
                       chrome.runtime.sendMessage('silent', reply => report({ callbackError: String(chrome.runtime.lastError?.message), callbackReply: String(reply) }));
                       const port = chrome.runtime.connect({ name: 'nobody' });
                       port.onDisconnect.addListener(() => report({ port: String(chrome.runtime.lastError?.message) }));
+                      const tabPort = chrome.tabs.connect(self.id, { name: 'nobody' });
+                      tabPort.onDisconnect.addListener(() => report({ tabPort: String(chrome.runtime.lastError?.message) }));
                     })();
                     """,
             ])
         await harness.open(html: "<title>page</title>", baseURL: URL(string: "https://example.test/")!)
         try await harness.openPage("page.html")
-        try await harness.waitForEvents(of: "result", count: 3, within: .seconds(10))
+        try await harness.waitForEvents(of: "result", count: 4, within: .seconds(10))
         let results = results(harness)
         XCTAssertEqual(results["silent"] as? String, "resolved undefined", "A receiver that sends no reply answers undefined")
         XCTAssertEqual(results["answer"] as? String, "resolved yes")
@@ -77,9 +79,16 @@ final class ChromeBehaviorTests: XCTestCase {
         XCTAssertEqual(results["keys"] as? Bool, true, "API members are own and enumerable, as in Chrome")
         XCTAssertEqual(results["callbackError"] as? String, "undefined")
         // WebKit prefixes the message of the native call that carries lastError.
-        XCTAssertEqual(results["port"] as? String,
-                       "Invalid call to runtime.sendNativeMessage(). Could not establish connection. Receiving end does not exist.")
-        XCTAssertEqual(harness.report()["contextErrors"] as? [String], [])
+        for port in ["port", "tabPort"] {
+            XCTAssertEqual(results[port] as? String,
+                           "Invalid call to runtime.sendNativeMessage(). Could not establish connection. Receiving end does not exist.")
+        }
+        // WebKit records each failed connect itself, which the harness counts as Chrome's error.
+        XCTAssertEqual((harness.report()["contextErrors"] as? [String])?.map { $0.components(separatedBy: " (").first }, [
+            "Error: Invalid call to runtime.connect(). No runtime.onConnect listeners found.",
+            "Error: Invalid call to tabs.connect(). No runtime.onConnect listeners found.",
+        ])
+        XCTAssertEqual(harness.report()["ok"] as? Bool, true)
         try harness.unload()
     }
 
@@ -100,6 +109,59 @@ final class ChromeBehaviorTests: XCTestCase {
         XCTAssertEqual(results["failure"] as? String, "NetworkError")
         XCTAssertEqual(results["starting"] as? Bool, true, "Promise jobs wait for the script to finish, as in Chrome")
         XCTAssertEqual(harness.report()["contextErrors"] as? [String], [])
+        try harness.unload()
+    }
+
+    func testPortMessagesArriveOnceInOrderEvenWhenSentAtConnect() async throws {
+        let harness = try await loaded(manifest: """
+            {"manifest_version":3,"name":"A","description":"d","version":"1","background":{"service_worker":"bg.js"},
+             "permissions":["tabs"],"host_permissions":["<all_urls>"],
+             "content_scripts":[{"matches":["https://example.test/*"],"js":["content.js"]}]}
+            """, files: [
+                "bg.js": Self.report + """
+                    const got = {};
+                    const ports = {};
+                    chrome.runtime.onMessage.addListener(message => {
+                      if (message === 'hydrate') ports.hydrated.postMessage('state');
+                      if (message?.contentGot) report({ contentGot: message.contentGot });
+                    });
+                    chrome.runtime.onConnect.addListener(port => {
+                      ports[port.name] = port;
+                      got[port.name] = [];
+                      port.onMessage.addListener(message => got[port.name].push(message));
+                      port.onDisconnect.addListener(() => report({ [port.name]: got[port.name].join(' ') + ' | disconnected' }));
+                      if (port.name !== 'hydrated') port.postMessage('welcome');
+                    });
+                    """,
+                // An empty extension ID names the extension itself (LastPass connects so).
+                "content.js": """
+                    const port = chrome.runtime.connect('', { name: 'content' });
+                    port.onMessage.addListener(message => chrome.runtime.sendMessage({ contentGot: message }));
+                    port.postMessage(1); port.postMessage(2);
+                    setTimeout(() => { port.postMessage(3); port.disconnect(); }, 500);
+                    """,
+                "page.html": "<html><head></head><body><script src=page.js></script></body></html>",
+                "page.js": Self.report + """
+                    const port = chrome.runtime.connect({ name: 'page' });
+                    port.onMessage.addListener(message => report({ pageGot: message }));
+                    port.postMessage(1); port.postMessage(2); port.postMessage(3);
+                    port.disconnect();
+                    // As Proton Pass's popup does: the background answers a message on the port opened just before.
+                    const hydrated = chrome.runtime.connect({ name: 'hydrated' });
+                    hydrated.onMessage.addListener(message => report({ hydrated: message }));
+                    chrome.runtime.sendMessage('hydrate');
+                    """,
+            ])
+        await harness.open(html: "<title>page</title>", baseURL: URL(string: "https://example.test/")!)
+        try await harness.openPage("page.html")
+        try await harness.waitForEvents(of: "result", count: 4, within: .seconds(10))
+        let results = results(harness)
+        XCTAssertEqual(results["hydrated"] as? String, "state", "A port is open before the next message is sent, as in Chrome")
+        XCTAssertEqual(results["content"] as? String, "1 2 3 | disconnected", "WebKit delivers messages sent before onConnect ran twice")
+        XCTAssertEqual(results["page"] as? String, "1 2 3 | disconnected", "Messages sent before disconnect() arrive, as in Chrome")
+        XCTAssertNil(results["pageGot"], "A port that disconnected gets no more messages")
+        let contentGot = harness.events.compactMap { $0["contentGot"] }.map { String(describing: $0) }
+        XCTAssertEqual(contentGot, ["welcome"], "The kit's acknowledgement never reaches the extension")
         try harness.unload()
     }
 
@@ -274,7 +336,7 @@ final class ChromeBehaviorTests: XCTestCase {
         try harness.unload()
     }
 
-    func testConsoleErrorsAndRejectionsReachTheBrowserOnce() async throws {
+    func testConsoleErrorsWarningsAndRejectionsReachTheBrowserOnce() async throws {
         let harness = try await loaded(manifest: """
             {"manifest_version":3,"name":"A","description":"d","version":"1","background":{"service_worker":"bg.js"}}
             """, files: [
@@ -282,6 +344,7 @@ final class ChromeBehaviorTests: XCTestCase {
                     console.error('background', { code: 1 });
                     console.error('background', { code: 1 });
                     Promise.reject(new TypeError('nobody caught this'));
+                    console.warn('[Hydration] Error occured', new Error('no state'));
                     """,
                 "page.html": "<html><head></head><body><script src=page.js></script></body></html>",
                 "page.js": "setTimeout(() => { throw new RangeError('thrown in a page'); });",
@@ -289,14 +352,16 @@ final class ChromeBehaviorTests: XCTestCase {
         try await harness.openPage("page.html")
         try await harness.waitForEvents(of: "error", count: 2, within: .seconds(10))
         try await harness.waitForEvents(of: "rejection", count: 1, within: .seconds(10))
-        let reports = harness.events.filter { ["error", "rejection"].contains($0["kind"] as? String) }
+        try await harness.waitForEvents(of: "warning", count: 1, within: .seconds(10))
+        let reports = harness.events.filter { ["error", "rejection", "warning"].contains($0["kind"] as? String) }
             .map { "\($0["kind"] ?? "") \($0["where"] ?? ""): \(String(describing: $0["message"] ?? "").prefix { $0 != "\n" })" }
         XCTAssertEqual(Set(reports), [
             #"error background: background {"code":1}"#,
             "rejection background: TypeError: nobody caught this",
             "error /page.html: RangeError: thrown in a page",
+            "warning background: [Hydration] Error occured Error: no state",
         ])
-        XCTAssertEqual(reports.count, 3, "A repeated message is reported once")
+        XCTAssertEqual(reports.count, 4, "A repeated message is reported once")
         try harness.unload()
     }
 

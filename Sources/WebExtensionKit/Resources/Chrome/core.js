@@ -57,9 +57,8 @@ const event = () => {
 const events = (...names) => Object.fromEntries(names.map(name => [name, event()]));
 
 // Makes the listeners of `target`, one of WebKit's events, run through `wrap(listener)`, keeping removeListener and
-// hasListener working with the extension's own functions.
+// hasListener working with the extension's own functions. The caller holds `target` (see `held`).
 const wrapListeners = (target, wrap, onAdd = () => {}, onRemove = () => {}) => {
-  held.add(target);
   const add = target.addListener.bind(target);
   const remove = target.removeListener.bind(target);
   const has = target.hasListener.bind(target);

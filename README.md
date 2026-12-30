@@ -57,7 +57,7 @@ support.bridge.send("notifications.onClicked", arguments: [notificationID], to: 
 
 ## Diagnostics
 
-Uncaught errors, unhandled rejections and `console.error` from an extension's background and pages are logged under
+Uncaught errors, unhandled rejections, `console.error` and `console.warn` from an extension's background and pages are logged under
 the `WebExtensionKit` subsystem, with the extension named. Implement
 `extensionContext(_:didReport:)` on your `ExtensionHost` to show them, for example in your extensions settings.
 

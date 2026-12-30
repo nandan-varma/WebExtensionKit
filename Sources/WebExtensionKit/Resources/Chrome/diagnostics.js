@@ -1,8 +1,8 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL
 // was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// Diagnostics: what an extension's developer sees in Chrome's console (uncaught errors, unhandled rejections and
-// console.error) also reaches the browser through ExtensionHostBridge, which logs it and hands it to the browser's
+// Diagnostics: what Chrome's extension error page collects (uncaught errors, unhandled rejections, console.error and
+// console.warn) also reaches the browser through ExtensionHostBridge, which logs it and hands it to the browser's
 // ExtensionHost. Each distinct message is reported once per context, up to a limit. Content scripts can't reach the
 // bridge; WebKit records their uncaught errors itself.
 {
@@ -10,6 +10,7 @@
   const where = typeof document === 'undefined' || page === '/_generated_background_page.html'
     || page === `/${String(manifest.background?.page ?? '').replace(/^\//, '')}` ? 'background' : page;
   const consoleError = console.error.bind(console);
+  const consoleWarn = console.warn.bind(console);
   const limit = 100;
   const reported = new Set();
   // WebKit's stacks leave out the message.
@@ -34,5 +35,9 @@
   console.error = (...values) => {
     report('consoleError', values.map(text).join(' '));
     consoleError(...values);
+  };
+  console.warn = (...values) => {
+    report('consoleWarning', values.map(text).join(' '));
+    consoleWarn(...values);
   };
 }

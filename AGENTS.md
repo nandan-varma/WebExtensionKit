@@ -34,7 +34,10 @@
   - `tabs.getCurrent()` in a popup returns the tab the popup opened over; Chrome returns undefined. `corrections.js` wraps it.
   - `runtime.lastError` and `runtime.connectNative` are static binding properties: assigning, `defineProperty` and `delete` report success and change nothing. Other members are own non-writable properties, which only `defineProperty` replaces (`define` in `core.js`). A callback gets `lastError` by running as the callback of a native call that fails (`withLastError`), so the message gains WebKit's "Invalid call to runtime.sendNativeMessage(). " prefix.
   - API members live on prototypes, not as own enumerable properties (`members.js`).
-  - `runtime.sendMessage` and `tabs.sendMessage` resolve undefined when nothing listens, and `connect` drops the port without an error (`messaging.js`).
+  - `runtime.sendMessage` and `tabs.sendMessage` resolve undefined when nothing listens (`messaging.js`).
+  - A port where nothing listens disconnects with "No runtime.onConnect listeners found." and WebKit records the failed `connect` as a context error, which no script can prevent (Chrome logs only an unchecked `lastError`).
+  - A message posted on a port before the receiver's `onConnect` ran arrives twice, and a `disconnect()` before then drops it. Ports must still open synchronously: Chrome delivers `onConnect` before any message the opener sends next, and extensions rely on it (Proton Pass's popup gets its vault over a port opened just before it asks). `messaging.js` numbers messages until the receiver acknowledges the port.
+  - An extension's `.wasm` is served without the `application/wasm` type, so `WebAssembly.instantiateStreaming` fails and extensions fall back to `instantiate`.
   - A port says why it closed in `port.error` and never sets `lastError` (`ports.js`, on the prototype all events share).
   - A classic service worker runs queued promise jobs inside `importScripts`; the worker loader keeps missing files from reaching it.
   - Late event listeners in a non-persistent background work; WebKit never throws for them.

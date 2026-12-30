@@ -199,6 +199,8 @@ final class ExtensionCompatibilityTests: XCTestCase {
         func webExtensionController(_ controller: WKWebExtensionController, sendMessage message: Any,
                                     toApplicationWithIdentifier applicationIdentifier: String?,
                                     for extensionContext: WKWebExtensionContext, replyHandler: @escaping (Any?, (any Error)?) -> Void) {
+            // The kit's own calls (diagnostics, lastError) have no bridge here.
+            guard applicationIdentifier == "test" else { return replyHandler(nil, nil) }
             if let report = message as? [String: Any] { reports.append(report) }
             expectation?.fulfill()
             replyHandler(nil, nil)

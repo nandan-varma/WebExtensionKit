@@ -255,7 +255,7 @@ public struct ExtensionTabGroupChanges: Sendable {
 /// console: an uncaught error, an unhandled promise rejection or a `console.error`.
 public struct ExtensionDiagnostic: Equatable, Sendable {
     public enum Kind: String, Sendable {
-        case error, rejection, consoleError
+        case error, rejection, consoleError, consoleWarning
     }
 
     public let kind: Kind

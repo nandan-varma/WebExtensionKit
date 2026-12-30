@@ -17,10 +17,11 @@ extension ExtensionHostBridge {
         let diagnostic = ExtensionDiagnostic(kind: kind, location: location, message: message)
         let name = context.webExtension.displayName ?? context.uniqueIdentifier
         // Messages can hold what the extension saw on pages, so release builds keep them private.
+        let level: OSLogType = kind == .consoleWarning ? .default : .error
         #if DEBUG
-        Self.diagnosticsLog.error("\(name, privacy: .public) (\(context.uniqueIdentifier, privacy: .public)) \(location, privacy: .public) \(kind.rawValue, privacy: .public): \(message, privacy: .public)")
+        Self.diagnosticsLog.log(level: level, "\(name, privacy: .public) (\(context.uniqueIdentifier, privacy: .public)) \(location, privacy: .public) \(kind.rawValue, privacy: .public): \(message, privacy: .public)")
         #else
-        Self.diagnosticsLog.error("\(name, privacy: .public) (\(context.uniqueIdentifier, privacy: .public)) \(location, privacy: .public) \(kind.rawValue, privacy: .public): \(message, privacy: .private)")
+        Self.diagnosticsLog.log(level: level, "\(name, privacy: .public) (\(context.uniqueIdentifier, privacy: .public)) \(location, privacy: .public) \(kind.rawValue, privacy: .public): \(message, privacy: .private)")
         #endif
         host?.extensionContext(context, didReport: diagnostic)
         return true
