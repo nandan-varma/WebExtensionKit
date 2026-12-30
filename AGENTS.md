@@ -7,14 +7,16 @@
 - Every source file starts with the MPL-2.0 header.
 - Where things live:
   - `ExtensionSupport`: the one object a browser uses. Its delegate sits in front of the browser's and owns native messaging.
-  - `ExtensionCompatibility` patches a copy of each extension. `ManifestFixes` changes the manifest. `CompatibilityScripts` builds `globals.js` (every context) and `chrome.js` (background and pages) from the modules in `Resources/Chrome`, in the order it lists. Each module covers one difference from Chrome and starts by saying which; helpers live once, in `core.js`.
-  - `ExtensionHostBridge` (+`System`, `Browser`, `Tabs`) answers the scripts' calls over native messaging (`wek.host`), itself or through the browser's `ExtensionHost`. Its state is per context.
-- Put a fix in the smallest layer that can hold it: a manifest problem in `ManifestFixes`, a JavaScript difference in its module, macOS work in the bridge, browser UI in `ExtensionHost`. Never special-case one extension; fix the behavior it depends on.
+  - `ExtensionCompatibility` patches a copy of each extension. `ManifestFixes` changes the manifest. `CompatibilityScripts` builds `main-world.js` (the web platform layer, for extension scripts in the page's own world), `globals.js` (every content script) and `chrome.js` (background and pages) from the modules in `Resources/Chrome`, in the order it lists. Web platform modules stand alone, since `main-world.js` has no `core.js`. Each module covers one difference from Chrome and starts by saying which; helpers live once, in `core.js`.
+  - `ExtensionHostBridge` (+`System`, `Browser`, `Tabs`, `Diagnostics`) answers the scripts' calls over native messaging (`wek.host`), itself or through the browser's `ExtensionHost`. Its state is per context.
+- Put a fix in the smallest layer that can hold it: a manifest problem in `ManifestFixes`, a JavaScript difference in its module, macOS work in the bridge, browser UI in `ExtensionHost`, a missing web feature in the web platform layer. Never special-case one extension; fix the behavior it depends on.
+- Every web feature Chrome has (`WebPlatform.json`) is added or listed as a limitation with its reason; `WebPlatformTests` enforces it in every world. Add a feature to the list when an extension needs one.
 - Errors Chrome raises too (a message nobody receives, a native host that isn't installed) are `Harness.chromeErrors`, not failures.
 - `wek` commands (all print what failed, never fix it):
-  - `wek check <store ID | folder | .zip> [--url <page>] [--page <path>] [--popup] [--options]`: loads one extension into a harness browser (window, tabs, popup, prompts) and prints a JSON report.
+  - `wek check <store ID | folder | .zip> [--url <page>] [--page <path>] [--popup] [--options]`: loads one extension into a harness browser (window, tabs, popup, prompts) with the sample sign-in page open (or `--url` pages) and prints a JSON report. A popup that shows nothing fails.
+  - Code behind a sign-in (a password manager's autofill) doesn't run in the harness; the web platform survey covers what it needs.
   - `wek top [name]`: runs `check` over `TopExtensions.json` (popular store extensions) together and prints pass or fail with the first error. Run it after every change to the compatibility scripts.
-  - `wek apis`: loads a survey extension and prints which of Chrome's API members each context lacks and what harmless calls answer. The member list is `ChromeAPIs.json`, made by `Scripts/chrome-apis.py` from Google's `chrome-types`.
+  - `wek apis`: loads survey extensions and prints which of Chrome's API members and web features each context lacks and what harmless calls answer. The member list is `ChromeAPIs.json`, made by `Scripts/chrome-apis.py` from Google's `chrome-types`.
 - The loop for an extension that fails:
   1. Reproduce it with `swift run wek check <store ID or folder>`.
   2. Find the cause in WebKit's source or the extension's code.
@@ -22,6 +24,10 @@
   4. Add the check, then run `swift test`.
 - WebKit facts the package relies on:
   - Contexts loaded in a controller's first 5 seconds get `runtime.onStartup` instead of `runtime.onInstalled`.
+  - WebKit has no `requestIdleCallback`, `scheduler` or `EyeDropper` (`idle-callbacks.js`, `scheduler.js`, `eye-dropper.js`). `WebPlatformTests` lists the rest.
+  - WebKit records a `console.error` as a context error located at its caller, which is `diagnostics.js`'s wrapper (`_wek/chrome.js`); the extension's own frame is in the diagnostic's stack.
+  - WebKit loads an action popup and runs its script before asking the browser to present it, and asking `Action.popupWebView` after the popup closed makes a new web view.
+  - An extension's service worker never sees `fetch` events for the extension's own URLs, so a resource it serves itself (Proton Pass's `/api-proxy/` logos) is "not found".
   - WebKit can collect a namespace object nobody holds, which drops anything added to it.
   - WebKit delivers events to whatever `globalThis.browser` or `globalThis.chrome` holds when the event fires, so `pin.js` pins both names.
   - WebKit routes `runtime.sendMessage(id, …)` and `externally_connectable` messages by the context's `uniqueIdentifier`.

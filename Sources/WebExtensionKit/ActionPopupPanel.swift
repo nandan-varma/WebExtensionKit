@@ -14,7 +14,8 @@ import WebKit
 /// page's square corners inside it, so the page keeps its whole viewport.
 ///
 /// WebKit still owns the popup: it sizes the page, through the popover's `preferredContentSize`, and closes it
-/// (`window.close()`, unloading, another popup), which releases the popover and so closes the panel.
+/// (`window.close()`, unloading, another popup), which releases the popover and so closes the panel. Chrome also
+/// closes it when the window's active tab changes, which only the browser knows: call `close(over:)` then.
 @MainActor
 public final class ActionPopupPanel: NSObject, NSWindowDelegate {
     public static let cornerRadius: CGFloat = 6
@@ -42,6 +43,12 @@ public final class ActionPopupPanel: NSObject, NSWindowDelegate {
         presented.show(webView, sizedBy: controller, releasedWith: popover, over: parent)
         shown[ObjectIdentifier(presented)] = presented
         return true
+    }
+
+    /// Closes the popup shown over `window`. Call it when the window's active tab changes, as Chrome closes the popup
+    /// then (an extension that opens a tab from its popup relies on it).
+    public static func close(over window: NSWindow) {
+        shown.values.filter { $0.anchor?.window === window }.forEach { $0.close() }
     }
 
     private init(action: WKWebExtension.Action, anchor: NSView) {

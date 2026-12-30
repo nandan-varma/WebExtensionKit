@@ -11,6 +11,8 @@ public final class HarnessWindow: NSObject, WKWebExtensionWindow {
     public private(set) var tabs: [HarnessTab] = []
     public private(set) var activeTab: HarnessTab?
     var onChange: (() -> Void)?
+    /// Called with the new and previous active tab whenever the active tab changes, however it changed.
+    var onActivate: ((HarnessTab, HarnessTab?) -> Void)?
 
     init(size: CGSize = CGSize(width: 1000, height: 700)) {
         nsWindow = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled, .resizable],
@@ -26,10 +28,13 @@ public final class HarnessWindow: NSObject, WKWebExtensionWindow {
 
     /// Makes `tab` the one shown; only the active tab's web view sits in the window.
     func activate(_ tab: HarnessTab) {
-        activeTab?.webView.removeFromSuperview()
+        guard tab !== activeTab else { return }
+        let previous = activeTab
+        previous?.webView.removeFromSuperview()
         activeTab = tab
         tab.webView.frame = nsWindow.contentLayoutRect
         nsWindow.contentView?.addSubview(tab.webView)
+        onActivate?(tab, previous)
     }
 
     func remove(_ tab: HarnessTab) {

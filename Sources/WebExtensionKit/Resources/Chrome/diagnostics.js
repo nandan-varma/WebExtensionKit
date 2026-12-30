@@ -2,10 +2,9 @@
 // was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 // Diagnostics: what an extension's developer sees in Chrome's console (uncaught errors, unhandled rejections and
-// console.error) also reaches the browser, through ExtensionHostBridge, which logs it and hands it to the browser's
-// ExtensionHost. Without it, an extension that fails without an uncaught error, like a popup that renders nothing,
-// leaves no trace. Each distinct message is reported once per context, up to a limit. Content scripts can't reach
-// the bridge; WebKit records their uncaught errors itself.
+// console.error) also reaches the browser through ExtensionHostBridge, which logs it and hands it to the browser's
+// ExtensionHost. Each distinct message is reported once per context, up to a limit. Content scripts can't reach the
+// bridge; WebKit records their uncaught errors itself.
 {
   const page = self.location.pathname;
   const where = typeof document === 'undefined' || page === '/_generated_background_page.html'
@@ -19,11 +18,11 @@
     if (typeof value === 'string') return value;
     try { return JSON.stringify(value) ?? String(value); } catch { return String(value); }
   };
-  const report = (kind, message) => {
-    message = message.slice(0, 2000);
-    if (reported.has(message) || reported.size > limit) return;
-    reported.add(message);
-    if (reported.size > limit) message = `More than ${limit} distinct messages; the rest aren't reported.`;
+  const report = (kind, text) => {
+    text = text.slice(0, 2000);
+    if (reported.size > limit || reported.has(text)) return;
+    reported.add(text);
+    const message = reported.size > limit ? `More than ${limit} distinct messages; the rest aren't reported.` : text;
     hostCall('diagnostics.report', { kind, location: where, message })
       .catch(error => consoleError('WebExtensionKit couldn’t report a diagnostic:', error));
   };

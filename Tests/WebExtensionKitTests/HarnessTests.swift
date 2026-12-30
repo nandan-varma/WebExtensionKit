@@ -83,4 +83,44 @@ final class HarnessTests: XCTestCase {
         XCTAssertTrue((popup["url"] as? String)?.hasSuffix("/popup.html") == true)
         try harness.unload()
     }
+
+    func testAPopupThatShowsNothingFailsAndOneThatClosesItselfDoesNot() async throws {
+        for (script, ok) in [("", false), ("setTimeout(() => window.close(), 100);", true)] {
+            let harness = try await loaded(manifest: """
+                {"manifest_version":3,"name":"A","description":"d","version":"1","action":{"default_popup":"popup.html"}}
+                """, files: ["popup.html": "<html><head></head><body><script src=popup.js></script></body></html>", "popup.js": script])
+            try harness.openPopup()
+            try await harness.waitForEvents(of: "popup", count: 1, within: .seconds(10))
+            try await Task.sleep(for: .seconds(1))
+            try await harness.inspectPopup()
+            let report = harness.report()
+            XCTAssertEqual(report["ok"] as? Bool, ok, script)
+            if !ok { XCTAssertEqual(report["firstError"] as? String, "The popup shows nothing.") }
+            try harness.unload()
+        }
+    }
+
+    func testActivatingATabReachesWebKitAndClosesThePopup() async throws {
+        let harness = try await loaded(manifest: """
+            {"manifest_version":3,"name":"A","description":"d","version":"1","background":{"service_worker":"bg.js"},
+             "permissions":["tabs"],"action":{"default_popup":"popup.html"}}
+            """, files: [
+                "bg.js": """
+                    chrome.tabs.onActivated.addListener(() => chrome.runtime.sendNativeMessage('wek.probe', { kind: 'activated' }));
+                    """,
+                "popup.html": "<html><head></head><body>Popup<script src=popup.js></script></body></html>",
+                // As after a click in the popup, once it shows.
+                "popup.js": """
+                    setTimeout(() => chrome.tabs.create({ url: 'about:blank', active: false }, tab => chrome.tabs.update(tab.id, { active: true })), 500);
+                    """,
+            ])
+        try harness.openPopup()
+        try await harness.waitForEvents(of: "activated", count: 1, within: .seconds(10))
+        try await Task.sleep(for: .milliseconds(300))
+        try await harness.inspectPopup()
+        let popup = try XCTUnwrap(harness.report()["popup"] as? [String: Any])
+        XCTAssertEqual(popup["closed"] as? String, "the active tab changed", "As in Chrome")
+        XCTAssertNil(popup["shownElements"])
+        try harness.unload()
+    }
 }

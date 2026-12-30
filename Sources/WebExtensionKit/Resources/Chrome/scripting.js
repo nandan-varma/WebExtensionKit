@@ -1,13 +1,12 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL
 // was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// scripting: Chrome's enums, and injected scripts that run after their world's prelude, as content scripts do.
+// scripting: Chrome's enums, and injected scripts that run after their world's prelude, as content scripts do:
+// globals.js in the extension's isolated world, main-world.js in the page's own world.
 fill(api.scripting, {
   ExecutionWorld: { ISOLATED: 'ISOLATED', MAIN: 'MAIN', USER_SCRIPT: 'USER_SCRIPT' },
   StyleOrigin: { AUTHOR: 'AUTHOR', USER: 'USER' },
 });
-// Every injected script runs after its world's prelude, as manifest content scripts do: globals.js in the
-// extension's isolated world, main-world.js in the page's own world.
 const preludeFor = world => (world === 'MAIN' ? MAIN_WORLD_PATH : GLOBALS_PATH);
 const startsWith = (files, prelude) => files[0] === prelude || files[0] === prelude.slice(1);
 const withPrelude = (files, world) => {

@@ -4,7 +4,8 @@
 // The script `wek` adds after WebExtensionKit's own, in the background, every extension page and every content
 // script. The background and pages report errors through WebExtensionKit's diagnostics, as in a browser; this
 // adds what a browser doesn't get: errors in content scripts, which can't send native messages and so ask the
-// background to, runtime.onInstalled, and `wek.probe`, the channel tests report their results on.
+// background to, window.close() in extension pages, runtime.onInstalled, and `wek.probe`, the channel tests report
+// their results on.
 (() => {
   const api = globalThis.chrome;
   // Every content script entry loads this again into the same world.
@@ -26,6 +27,10 @@
     addEventListener('unhandledrejection', event => send({ kind: 'rejection', message: text(event.reason) }));
     const original = console.error.bind(console);
     console.error = (...values) => { send({ kind: 'error', message: values.map(text).join(' ') }); original(...values); };
+  }
+  if (inExtension && !isBackground) {
+    const close = window.close.bind(window);
+    window.close = () => { send({ kind: 'windowClose' }); close(); };
   }
   if (isBackground) {
     api.runtime.onInstalled.addListener(details => send({ kind: 'installed', reason: details.reason }));

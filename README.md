@@ -55,6 +55,12 @@ To send an event to an extension, such as a notification click:
 support.bridge.send("notifications.onClicked", arguments: [notificationID], to: context)
 ```
 
+## Diagnostics
+
+Uncaught errors, unhandled rejections and `console.error` from an extension's background and pages are logged under
+the `WebExtensionKit` subsystem, with the extension named. Implement
+`extensionContext(_:didReport:)` on your `ExtensionHost` to show them, for example in your extensions settings.
+
 ## Also included
 
 - `ActionPopupPanel` shows an extension's popup at the size its page asks for.
@@ -66,12 +72,17 @@ support.bridge.send("notifications.onClicked", arguments: [notificationID], to: 
 - Chrome native messaging hosts don't run, because a sandboxed app can't launch them. Safari web extensions still
   reach their own app.
 - WebKit has no `chrome.debugger`, `userScripts` or `identity.getAuthToken`.
+- An extension's service worker doesn't receive `fetch` events for the extension's own URLs, so files it serves
+  itself, rather than from its folder, don't load.
+- Web features Chrome has and WebKit lacks are added where they can be (`requestIdleCallback`, `scheduler`,
+  `EyeDropper`). The rest, with the reason for each, are the `limitations` in
+  [`WebPlatform.json`](Sources/WebExtensionHarness/Resources/WebPlatform.json), which `swift test` keeps current.
 - `declarativeNetRequest` runs on WebKit's content blocker, which doesn't support every regular expression Chrome
   does. Rules WebKit can't run are skipped with a warning.
 
 ## How it works
 
-`prepare` adds two scripts to the copy, built from the modules in
+`prepare` adds scripts to the copy, built from the modules in
 [`Sources/WebExtensionKit/Resources/Chrome`](Sources/WebExtensionKit/Resources/Chrome). Each module handles one
 difference from Chrome and explains it at the top. Calls that need macOS or your browser go over native messaging
 to `ExtensionHostBridge`. [AGENTS.md](AGENTS.md) lists the WebKit behaviors the modules work around.
@@ -81,7 +92,7 @@ to `ExtensionHostBridge`. [AGENTS.md](AGENTS.md) lists the WebKit behaviors the 
 `wek` loads an extension into a small test browser and reports what went wrong:
 
 ```sh
-swift run wek check <store ID | folder | .zip> --url https://example.com --popup
+swift run wek check <store ID | folder | .zip> --popup
 swift run wek top        # popular Web Store extensions, pass or fail
 swift test
 ```

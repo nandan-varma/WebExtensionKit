@@ -80,6 +80,9 @@ public enum WebPlatformSurvey {
               for (const key of path.split('.')) { try { value = value?.[key]; } catch { return true; } }
               return value === undefined || value === null;
             });
+
+            """
+        let report = missing + """
             const report = values => chrome.runtime.sendNativeMessage('\(Probe.applicationID)', { kind: 'webPlatform', ...values });
 
             """
@@ -90,14 +93,14 @@ public enum WebPlatformSurvey {
                  "content_scripts":[{"matches":["https://*/*"],"js":["page-world.js"],"world":"MAIN","run_at":"document_end"},
                                     {"matches":["https://*/*"],"js":["content.js"],"run_at":"document_end"}]}
                 """,
-            "background.js": missing + """
+            "background.js": report + """
                 report({ context: 'background', missing: missing(\(everywhere)) });
                 chrome.runtime.onMessage.addListener(message => { if (message?.webPlatform) report(message.webPlatform); });
                 """,
             "page.html": "<!doctype html><html><head><meta charset=\"utf-8\"></head><body><script src=\"page.js\"></script></body></html>",
-            "page.js": missing + "report({ context: 'page', missing: missing(\(windows)) });",
+            "page.js": report + "report({ context: 'page', missing: missing(\(windows)) });",
             // The page's world can't reach the extension, so it leaves its answer in the DOM for the content script.
-            "page-world.js": missing.replacingOccurrences(of: "const report", with: "const _report") + """
+            "page-world.js": missing + """
                 document.documentElement.dataset.wekPageWorld = JSON.stringify(missing(\(windows)));
                 """,
             "content.js": missing + """

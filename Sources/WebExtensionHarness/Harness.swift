@@ -46,7 +46,9 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
     private var root: URL?
     private var popupWindow: NSWindow?
     private var popupContent: NSViewController?
-    private weak var popupWebView: WKWebView?
+    private var popupAction: WKWebExtension.Action?
+    /// The popup's web view as presented. (Asking the action for it again after the popup closed makes a new one.)
+    private var popupWebView: WKWebView?
     private var eventWaiters: [(kind: String, count: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
     public init(source: String) {
@@ -87,12 +89,11 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
         self.webExtension = webExtension
         self.context = context
 
-        let window = HarnessWindow()
+        let window = makeWindow()
         windows = [window]
         controller.didOpenWindow(window)
         let tab = makeTab(in: window)
         window.activate(tab)
-        controller.didActivateTab(tab, previousActiveTab: nil)
         controller.didFocusWindow(window)
         // A browser's new tab shows a page; an empty web view has no main frame for webNavigation to find.
         await tab.load(URL(string: "about:blank")!)
@@ -173,9 +174,14 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
     }
 
     /// Records what the open popup shows: how many elements are laid out with a size and how much text. The report
-    /// fails a popup that shows nothing, which an extension does when it breaks without throwing.
+    /// fails a popup that shows nothing, which an extension does when it breaks without throwing. A popup that
+    /// called `window.close()` (a launcher, like Loom's) is recorded as closed, as Chrome closes it.
     public func inspectPopup() async throws {
-        guard popup != nil, let webView = popupWebView else { return }
+        guard let webView = popupWebView, let url = webView.url else { return }
+        if events.contains(where: { $0["kind"] as? String == "windowClose" && $0["where"] as? String == url.path }) {
+            popup?["closed"] = "window.close()"
+            return
+        }
         let script = """
             const shown = [...(document.body?.querySelectorAll('*') ?? [])].filter(element => {
               const box = element.getBoundingClientRect();
@@ -183,10 +189,11 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
               return box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && style.opacity !== '0'
                 && (element.childElementCount === 0 || [...element.childNodes].some(node => node.nodeType === 3 && node.textContent.trim()));
             });
-            return { elements: shown.length, text: (document.body?.innerText ?? '').trim().length };
+            return JSON.stringify({ elements: shown.length, text: (document.body?.innerText ?? '').trim().length });
             """
         do {
-            let shown = try await webView.callAsyncJavaScript(script, contentWorld: .defaultClient) as? [String: Any]
+            let json = try await webView.callAsyncJavaScript(script, contentWorld: .defaultClient) as? String ?? "{}"
+            let shown = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
             popup?["shownElements"] = shown?["elements"] ?? 0
             popup?["shownText"] = shown?["text"] ?? 0
         } catch {
@@ -273,6 +280,24 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
 
     // MARK: Tabs and windows
 
+    /// A window whose active tab changes reach WebKit, and close the popup, as Chrome closes it then.
+    private func makeWindow() -> HarnessWindow {
+        let window = HarnessWindow()
+        window.onActivate = { [unowned self] tab, previous in
+            controller.didActivateTab(tab, previousActiveTab: previous)
+            closePopup(because: "the active tab changed")
+        }
+        return window
+    }
+
+    private func closePopup(because reason: String) {
+        guard let popupAction, popupWebView != nil else { return }
+        popupAction.closePopup()
+        self.popupAction = nil
+        popupWebView = nil
+        popup?["closed"] = reason
+    }
+
     private func makeTab(in window: HarnessWindow) -> HarnessTab {
         let tab = HarnessTab { [unowned self] url in configuration(for: url) }
         tab.onClose = { [weak self, weak window] tab in
@@ -339,12 +364,8 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
         guard let window = configuration.window as? HarnessWindow ?? windows.first else {
             return completionHandler(nil, CocoaError(.featureUnsupported))
         }
-        let previous = window.activeTab
         let tab = makeTab(in: window)
-        if configuration.shouldBeActive {
-            window.activate(tab)
-            controller.didActivateTab(tab, previousActiveTab: previous)
-        }
+        if configuration.shouldBeActive { window.activate(tab) }
         record(["kind": "tabsCreate", "url": configuration.url?.absoluteString ?? ""])
         if let url = configuration.url { tab.startLoading(url) }
         completionHandler(tab, nil)
@@ -354,14 +375,14 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
                                        openNewWindowUsing configuration: WKWebExtension.WindowConfiguration,
                                        for extensionContext: WKWebExtensionContext,
                                        completionHandler: @escaping ((any WKWebExtensionWindow)?, (any Error)?) -> Void) {
-        let window = HarnessWindow()
+        let window = makeWindow()
         windows.append(window)
         controller.didOpenWindow(window)
         record(["kind": "windowsCreate", "urls": configuration.tabURLs.map(\.absoluteString)])
         let urls = configuration.tabURLs.isEmpty ? [nil] : configuration.tabURLs.map { Optional($0) }
         for url in urls {
             let tab = makeTab(in: window)
-            if window.activeTab == nil { window.activate(tab); controller.didActivateTab(tab, previousActiveTab: nil) }
+            if window.activeTab == nil { window.activate(tab) }
             if let url { tab.startLoading(url) }
         }
         completionHandler(window, nil)
@@ -418,6 +439,7 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate, Extensio
         popupWindow = window
         popup = ["url": action.popupWebView?.url?.absoluteString ?? ""]
         popupContent = content
+        popupAction = action
         popupWebView = action.popupWebView
         record(["kind": "popup"])
         completionHandler(nil)
