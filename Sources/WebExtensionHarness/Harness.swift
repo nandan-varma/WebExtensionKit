@@ -8,7 +8,7 @@ import WebKit
 /// Loads one extension into a WebKit controller with a minimal browser around it (a window, tabs, popups,
 /// permission prompts), the way a browser built on WebExtensionKit does, and reports what went wrong.
 @MainActor
-public final class Harness: NSObject, WKWebExtensionControllerDelegate {
+public final class Harness: NSObject, WKWebExtensionControllerDelegate, ExtensionHost {
     public enum Failure: LocalizedError {
         case unzip(String)
         case noPopup
@@ -37,7 +37,8 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate {
     public private(set) var windows: [HarnessWindow] = []
 
     private let controller = WKWebExtensionController(configuration: .nonPersistent())
-    /// WebExtensionKit as a browser uses it, with no `ExtensionHost`: calls that need one fail as unsupported.
+    /// WebExtensionKit as a browser uses it. The harness is its `ExtensionHost` only to hear diagnostics; every other
+    /// call gets the protocol's defaults.
     public let support = ExtensionSupport(browserName: "wek")
     private let started = ContinuousClock.now
     private var root: URL?
@@ -48,6 +49,7 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate {
     public init(source: String) {
         self.source = source
         super.init()
+        support.bridge.host = self
         support.attach(controller, delegate: self)
     }
 
@@ -271,6 +273,13 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate {
     private func resumeWaiters(of kind: String) {
         for waiter in eventWaiters where waiter.kind == kind { waiter.continuation.resume() }
         eventWaiters.removeAll { $0.kind == kind }
+    }
+
+    // MARK: ExtensionHost
+
+    public func extensionContext(_ context: WKWebExtensionContext, didReport diagnostic: ExtensionDiagnostic) {
+        record(["kind": diagnostic.kind == .rejection ? "rejection" : "error", "where": diagnostic.location,
+                "message": diagnostic.message])
     }
 
     // MARK: WKWebExtensionControllerDelegate

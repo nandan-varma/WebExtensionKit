@@ -196,6 +196,32 @@ final class ChromeBehaviorTests: XCTestCase {
         try harness.unload()
     }
 
+    func testConsoleErrorsAndRejectionsReachTheBrowserOnce() async throws {
+        let harness = try await loaded(manifest: """
+            {"manifest_version":3,"name":"A","description":"d","version":"1","background":{"service_worker":"bg.js"}}
+            """, files: [
+                "bg.js": """
+                    console.error('background', { code: 1 });
+                    console.error('background', { code: 1 });
+                    Promise.reject(new TypeError('nobody caught this'));
+                    """,
+                "page.html": "<html><head></head><body><script src=page.js></script></body></html>",
+                "page.js": "setTimeout(() => { throw new RangeError('thrown in a page'); });",
+            ])
+        try await harness.openPage("page.html")
+        try await harness.waitForEvents(of: "error", count: 2, within: .seconds(10))
+        try await harness.waitForEvents(of: "rejection", count: 1, within: .seconds(10))
+        let reports = harness.events.filter { ["error", "rejection"].contains($0["kind"] as? String) }
+            .map { "\($0["kind"] ?? "") \($0["where"] ?? ""): \(String(describing: $0["message"] ?? "").prefix { $0 != "\n" })" }
+        XCTAssertEqual(Set(reports), [
+            #"error background: background {"code":1}"#,
+            "rejection background: TypeError: nobody caught this",
+            "error /page.html: RangeError: thrown in a page",
+        ])
+        XCTAssertEqual(reports.count, 3, "A repeated message is reported once")
+        try harness.unload()
+    }
+
     func testHostEventsReachListeners() async throws {
         let harness = try await loaded(manifest: """
             {"manifest_version":3,"name":"A","description":"d","version":"1","background":{"service_worker":"bg.js"},"permissions":["notifications"]}

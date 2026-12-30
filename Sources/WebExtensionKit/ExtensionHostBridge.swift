@@ -99,6 +99,8 @@ public final class ExtensionHostBridge {
             return try await system(method, params, context)
         case "tabs", "tabGroups", "sidePanel":
             return try await tabs(method, params, context)
+        case "diagnostics":
+            return try diagnostics(method, params, context)
         default:
             return try await browser(method, params, context)
         }

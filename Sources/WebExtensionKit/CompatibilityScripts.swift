@@ -20,7 +20,7 @@ enum CompatibilityScripts {
 
     /// Chrome's APIs for the background and extension pages, which reach `ExtensionHostBridge`.
     static let extensionPages = everyContext + [
-        "host", "identity", "positions", "runtime", "tabs", "web-request", "declarative-net-request", "scripting",
+        "host", "diagnostics", "identity", "positions", "runtime", "tabs", "web-request", "declarative-net-request", "scripting",
         "menus-action-permissions", "settings", "tts", "tab-groups", "side-panel", "browser-data", "management",
         "corrections",
     ]

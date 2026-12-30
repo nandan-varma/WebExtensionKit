@@ -2,10 +2,9 @@
 // was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 // The script `wek` adds after WebExtensionKit's own, in the background, every extension page and every content
-// script, so it sees the extension the way a browser would. It forwards uncaught errors, unhandled rejections,
-// console errors and warnings, and runtime.onInstalled. Extension pages and the background report over native
-// messaging, the one channel that reaches the harness. Content scripts can't send native messages, so they ask
-// the background to.
+// script. The background and pages report errors through WebExtensionKit's diagnostics, as in a browser; this
+// adds what a browser doesn't get: errors in content scripts, which can't send native messages and so ask the
+// background to, runtime.onInstalled, and `wek.probe`, the channel tests report their results on.
 (() => {
   const api = globalThis.chrome;
   // Every content script entry loads this again into the same world.
@@ -22,11 +21,11 @@
     ? api.runtime.sendNativeMessage('__APPLICATION_ID__', { where, ...event })
     : api.runtime.sendMessage({ __wekProbe: { where, ...event } })).catch(() => {});
   Object.defineProperty(globalThis, '__wekSend', { value: send });
-  addEventListener('error', event => send({ kind: 'error', message: text(event.error ?? event.message) }));
-  addEventListener('unhandledrejection', event => send({ kind: 'rejection', message: text(event.reason) }));
-  for (const level of ['error', 'warn']) {
-    const original = console[level].bind(console);
-    console[level] = (...values) => { send({ kind: level, message: values.map(text).join(' ') }); original(...values); };
+  if (!inExtension) {
+    addEventListener('error', event => send({ kind: 'error', message: text(event.error ?? event.message) }));
+    addEventListener('unhandledrejection', event => send({ kind: 'rejection', message: text(event.reason) }));
+    const original = console.error.bind(console);
+    console.error = (...values) => { send({ kind: 'error', message: values.map(text).join(' ') }); original(...values); };
   }
   if (isBackground) {
     api.runtime.onInstalled.addListener(details => send({ kind: 'installed', reason: details.reason }));

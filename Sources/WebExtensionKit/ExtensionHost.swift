@@ -251,6 +251,25 @@ public struct ExtensionTabGroupChanges: Sendable {
     public let collapsed: Bool?
 }
 
+/// Something an extension's background or one of its pages reported that its developer would see in Chrome's
+/// console: an uncaught error, an unhandled promise rejection or a `console.error`.
+public struct ExtensionDiagnostic: Equatable, Sendable {
+    public enum Kind: String, Sendable {
+        case error, rejection, consoleError
+    }
+
+    public let kind: Kind
+    /// `background`, or the path of the extension page, such as `/popup.html`.
+    public let location: String
+    public let message: String
+
+    public init(kind: Kind, location: String, message: String) {
+        self.kind = kind
+        self.location = location
+        self.message = message
+    }
+}
+
 /// Browser-provided capabilities reached by `ExtensionHostBridge` for Chrome APIs that WebKit doesn't provide.
 /// Every method has a default implementation that reports `.unsupported`, so hosts only implement what they support.
 @MainActor
@@ -322,6 +341,11 @@ public protocol ExtensionHost: AnyObject {
     func installedExtensions(for context: WKWebExtensionContext) async throws -> [ExtensionManagementInfo]
     func setExtensionEnabled(id: String, enabled: Bool, for context: WKWebExtensionContext) async throws
     func uninstallExtension(id: String, for context: WKWebExtensionContext) async throws
+
+    // MARK: Diagnostics
+    /// An extension reported a diagnostic, after the bridge logged it. Show it where developers look, such as the
+    /// extension's error list.
+    func extensionContext(_ context: WKWebExtensionContext, didReport diagnostic: ExtensionDiagnostic)
 }
 
 public extension ExtensionHost {
@@ -432,4 +456,6 @@ public extension ExtensionHost {
     func uninstallExtension(id: String, for context: WKWebExtensionContext) async throws {
         throw ExtensionHostError.unsupported("management.uninstall")
     }
+
+    func extensionContext(_ context: WKWebExtensionContext, didReport diagnostic: ExtensionDiagnostic) {}
 }
