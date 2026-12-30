@@ -1,47 +1,91 @@
 # WebExtensionKit
 
-WebExtensionKit runs Chrome and Safari extensions in a Mac app built on WebKit. It adds what `WKWebExtension` leaves to the browser: installing from the Chrome Web Store, the Chrome APIs WebKit doesn't have, a host bridge for browser-backed APIs, exact-size action popups, and discovery of Safari extension apps installed on the Mac.
+Run Chrome extensions in your WebKit browser on the Mac.
 
-It needs macOS 15.4 or later, where `WKWebExtension` arrived.
+WebKit's `WKWebExtension` runs web extensions, but extensions written for Chrome expect things it doesn't do the
+way Chrome does. WebExtensionKit closes that gap. It installs from the Chrome Web Store, patches each extension to
+behave as it would in Chrome, and fills in Chrome APIs that WebKit lacks.
 
-## What works
+Requires macOS 15.4 or later.
 
-- **Chrome Web Store (`ChromeWebStore`, `CRXPackage`, `ChromeExtensionID`).** Downloads CRX3 packages, verifies the extension's signature against its ID, checks for updates, and derives Chrome's ID from manifest keys.
-- **Chrome compatibility (`ExtensionCompatibility.prepare`).** Patches a fresh copy of an unpacked extension at load time (never the original folder) with `ExtensionGlobals.js` and `ChromeCompatibility.js`:
-  - Pins `globalThis.chrome` and `globalThis.browser` so WebKit keeps delivering events when extensions wrap them.
-  - Fixes `tabs.getCurrent()` in action popups, strips `ws://`/`wss://` patterns from `webRequest` filters, fills missing `commands` descriptions, tolerates unknown Chrome permissions in `permissions.contains`/`request`/`remove`, and accepts late event listener registrations in non-persistent backgrounds.
-  - Provides `storage.managed` (empty read-only), `commands.getAll`, `action.getBadgeTextColor`/`setBadgeTextColor`, `declarativeNetRequest` constants, `management.getSelf`, and legacy `chrome.extension` helpers.
-- **Host bridge (`ExtensionHostBridge`, `ExtensionHost`).** Routes calls over a reserved native-messaging ID (`wek.host`), checked against the extension's declared permissions:
-  - Built into WebExtensionKit (no host code needed): `offscreen` documents (hidden `WKWebView` using `context.webViewConfiguration`), `runtime.getContexts`, `i18n.detectLanguage` (`NLLanguageRecognizer`), `idle.queryState`, `power.requestKeepAwake`/`releaseKeepAwake`, and `system.cpu`/`memory`/`display`/`storage`.
-  - Delegated to `ExtensionHost` (implemented by the browser): `notifications`, `identity.launchWebAuthFlow`, `bookmarks`, `history`, `topSites`, `downloads`, `sessions`, `browsingData`, and `management`.
-- **Action popups (`ActionPopupPanel`).** Presents `WKWebExtension.Action` popups in a borderless panel at the page's exact size without macOS popover clipping.
-- **Safari extension apps (`SafariExtensionApps.discover`).** Finds installed Mac apps carrying a `com.apple.Safari.web-extension` `.appex` in `/Applications` and `~/Applications`.
+## Install
 
-## What doesn't work
+```swift
+.package(url: "https://github.com/nandan-varma/WebExtensionKit", branch: "main")
+```
 
-- **Chrome native messaging hosts (`runtime.connectNative` / `sendNativeMessage`)** in sandboxed apps: spawning arbitrary host executables requires leaving the App Sandbox or shipping an unsandboxed helper. Safari Web Extension apps continue to use WebKit's built-in app-extension native messaging.
-- **`sidePanel`**: needs a host sidebar UI; not implemented yet.
-- **`identity.getAuthToken`**: requires Chrome's Google OAuth client registration; use `identity.launchWebAuthFlow` instead.
-- **`userScripts`**, **`tabGroups`**, **`readingList`**, **`search`**, **`tabs.discard`/`group`/`ungroup`/`highlight`/`getZoomSettings`/`setZoomSettings`**: not provided by WebKit.
-- **`declarativeNetRequest.getAvailableStaticRuleCount`/`updateStaticRules`/`getDisabledRuleIds`/`testMatchOutcome`** and blocking `webRequest` on all resource types: not exposed by WebKit.
-- **`storage.managed` writes** and enterprise policy loading: always empty and read-only.
-- **`runtime.restart` / `restartAfterDelay`** and **`permissions.addHostAccessRequest` / `removeHostAccessRequest`**.
+## Use it
 
-## How to integrate
+```swift
+import WebExtensionKit
 
-1. Add the `WebExtensionKit` Swift package to your app.
-2. Keep each installed extension's original files untouched and call `ExtensionCompatibility.prepare(original:into:browserName:)` before constructing `WKWebExtension(resourceBaseURL:)`.
-3. Create an `ExtensionHostBridge(host: yourHost)` conforming to `ExtensionHost`, grant `.nativeMessaging` on patched extension contexts, and call `hostBridge.handle(message:applicationIdentifier:for:replyHandler:)` at the start of `webExtensionController(_:sendMessage:toApplicationWithIdentifier:for:replyHandler:)`. Call `hostBridge.cleanup(for: context)` when unloading a context.
-4. Present action popups with `ActionPopupPanel.present(action, from: anchorView)`.
-5. Discover Safari Web Extension apps with `SafariExtensionApps.discover()` and load their `.appex` via `WKWebExtension(appExtensionBundle:)`.
+let support = ExtensionSupport(browserName: "My Browser")
 
-## Test it
+// For each WKWebExtensionController. Your delegate stays yours.
+support.attach(controller, delegate: myDelegate)
 
-- `swift test` runs the unit and WebKit integration tests.
-- `swift run wek check <store ID | folder | .zip> [--url <page>] [--popup] [--options]` loads one extension into a minimal harness browser and prints a JSON report.
-- `swift run wek top [name]` runs a fixed list of popular Chrome Web Store extensions and prints pass/fail with the first error.
-- `swift run wek apis` compares the Chrome APIs WebKit gives an extension against Chrome's.
+// For each extension, before loading it. `installed` is the unpacked extension, left untouched.
+try support.prepare(original: installed, into: patched)
+let context = WKWebExtensionContext(for: try await WKWebExtension(resourceBaseURL: patched))
+try support.load(context, into: controller)
+```
+
+`prepare` writes a patched copy and skips the work when the copy is already up to date, so call it on every load.
+
+To install from the Chrome Web Store, download the extension, then unzip it to get the unpacked folder.
+`download` checks the package's signature against the extension ID:
+
+```swift
+let zip = try await ChromeWebStore.download("ddkjiahejlhfcafbddmgiahcphecmpfh")  // uBlock Origin Lite
+let newer = try await ChromeWebStore.availableUpdate(for: id, version: installedVersion)  // nil when current
+```
+
+## Browser features
+
+Some Chrome APIs need your browser: notifications, bookmarks, history, downloads, tab groups, the side panel.
+Pass an `ExtensionHost` to answer them. Every method has a default, so implement only what your browser has:
+
+```swift
+let support = ExtensionSupport(browserName: "My Browser", host: myHost)
+```
+
+To send an event to an extension, such as a notification click:
+
+```swift
+support.bridge.send("notifications.onClicked", arguments: [notificationID], to: context)
+```
+
+## Also included
+
+- `ActionPopupPanel` shows an extension's popup at the size its page asks for.
+- `SafariExtensionApps` finds Safari web extensions installed on the Mac.
+- `ChromeExtensionID` and `CRXPackage` derive Chrome's extension IDs and verify Web Store packages.
+
+## Limits
+
+- Chrome native messaging hosts don't run, because a sandboxed app can't launch them. Safari web extensions still
+  reach their own app.
+- WebKit has no `chrome.debugger`, `userScripts` or `identity.getAuthToken`.
+- `declarativeNetRequest` runs on WebKit's content blocker, which doesn't support every regular expression Chrome
+  does. Rules WebKit can't run are skipped with a warning.
+
+## How it works
+
+`prepare` adds two scripts to the copy, built from the modules in
+[`Sources/WebExtensionKit/Resources/Chrome`](Sources/WebExtensionKit/Resources/Chrome). Each module handles one
+difference from Chrome and explains it at the top. Calls that need macOS or your browser go over native messaging
+to `ExtensionHostBridge`. [AGENTS.md](AGENTS.md) lists the WebKit behaviors the modules work around.
+
+## Try an extension
+
+`wek` loads an extension into a small test browser and reports what went wrong:
+
+```sh
+swift run wek check <store ID | folder | .zip> --url https://example.com --popup
+swift run wek top        # popular Web Store extensions, pass or fail
+swift test
+```
 
 ## License
 
-Copyright © 2026 Nandan Varma Pericharla. WebExtensionKit is under the [Mozilla Public License 2.0](LICENSE): use it in any app, and publish your changes to its files.
+[Mozilla Public License 2.0](LICENSE). Use it in any app, and publish your changes to its files.
