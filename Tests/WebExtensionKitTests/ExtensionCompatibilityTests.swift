@@ -46,8 +46,11 @@ final class ExtensionCompatibilityTests: XCTestCase {
         try ExtensionCompatibility.install(in: root, browserName: "Test")
         let background = try XCTUnwrap(try manifest()["background"] as? [String: Any])
         XCTAssertEqual(background["service_worker"] as? String, "js/wek-background.js")
-        XCTAssertEqual(try read("js/wek-background.js"), "importScripts(\"/_wek/globals.js\", \"/_wek/chrome-compat.js\", \"/js/bg.js\");\n")
-        XCTAssertTrue(try read("_wek/chrome-compat.js").contains("Chrome/\(ChromeWebStore.chromeVersion)"))
+        let loader = try read("js/wek-background.js")
+        XCTAssertTrue(loader.hasPrefix("importScripts(\"/_wek/globals.js\", \"/_wek/chrome-compat.js\");\n"), loader)
+        XCTAssertTrue(loader.hasSuffix("importScripts(\"/js/bg.js\");\n"), loader)
+        XCTAssertTrue(loader.contains("js/bg.js\".split('\\n')"), "The loader knows the extension's scripts")
+        XCTAssertTrue(try read("_wek/chrome-compat.js").contains("const CHROME_VERSION = '\(ChromeWebStore.chromeVersion)'"))
     }
 
     func testModuleWorkerImportsTheScriptFirst() throws {
@@ -78,7 +81,7 @@ final class ExtensionCompatibilityTests: XCTestCase {
         try write(#"{"manifest_version":3,"name":"A","version":"1","background":{"service_worker":"it's.js"}}"#, to: "manifest.json")
         try write("", to: "it's.js")
         try ExtensionCompatibility.install(in: root, browserName: "Test")
-        XCTAssertEqual(try read("wek-background.js"), "importScripts(\"/_wek/globals.js\", \"/_wek/chrome-compat.js\", \"/it's.js\");\n")
+        XCTAssertTrue(try read("wek-background.js").hasSuffix("importScripts(\"/it's.js\");\n"))
     }
 
     func testAWorkerOutsideTheExtensionFailsTheInstall() throws {
@@ -112,7 +115,69 @@ final class ExtensionCompatibilityTests: XCTestCase {
         try write("changed", to: "bg.js")
         try ExtensionCompatibility.prepare(original: root, into: loaded, browserName: "Newer")
         XCTAssertEqual(try String(contentsOf: loaded.appending(component: "bg.js"), encoding: .utf8), "changed")
-        XCTAssertTrue(try String(contentsOf: loaded.appending(path: "_wek/chrome-compat.js"), encoding: .utf8).contains("in Newer."))
+        XCTAssertTrue(try String(contentsOf: loaded.appending(path: "_wek/chrome-compat.js"), encoding: .utf8).contains("const BROWSER = 'Newer'"))
+    }
+
+    func testPreparingAnUnchangedExtensionKeepsItsCopy() throws {
+        try write(#"{"manifest_version":3,"name":"A","version":"1","background":{"service_worker":"bg.js"}}"#, to: "manifest.json")
+        try write("", to: "bg.js")
+        let loaded = root.deletingLastPathComponent().appending(components: "Loaded-\(UUID().uuidString)", "a")
+        defer { try? FileManager.default.removeItem(at: loaded.deletingLastPathComponent()) }
+        try ExtensionCompatibility.prepare(original: root, into: loaded, browserName: "Test")
+        let marker = loaded.appending(component: "marker")
+        try Data().write(to: marker)
+        try ExtensionCompatibility.prepare(original: root, into: loaded, browserName: "Test")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path), "Nothing changed, so the copy stays")
+        try ExtensionCompatibility.prepare(original: root, into: loaded, browserName: "Other")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path), "Another browser name makes a fresh copy")
+    }
+
+    // MARK: Manifest
+
+    func testPatternsWebKitRejectsAreDroppedOrRewritten() throws {
+        try write(#"""
+            {"manifest_version":3,"name":"A","version":"1",
+             "host_permissions":["ws://*/*","http://localhost:8080/*","https://*/*"],
+             "content_scripts":[{"matches":["wss://x.com/*"],"js":["a.js"]},{"matches":["ftp://*/*","chrome-extension://*/*"],"js":["b.js"]}],
+             "web_accessible_resources":[{"resources":["/js/main.js","img/*"],"matches":["*://*/*","ftp://*/*","file:///*"]}]}
+            """#, to: "manifest.json")
+        try ExtensionCompatibility.install(in: root, browserName: "Test")
+        let manifest = try manifest()
+        XCTAssertEqual(manifest["host_permissions"] as? [String], ["http://localhost/*", "https://*/*"])
+        let scripts = try XCTUnwrap(manifest["content_scripts"] as? [[String: Any]])
+        XCTAssertEqual(scripts.count, 1, "An entry left with no pattern WebKit can use is dropped")
+        XCTAssertEqual(scripts[0]["matches"] as? [String], ["ftp://*/*"])
+        let resources = try XCTUnwrap((manifest["web_accessible_resources"] as? [[String: Any]])?.first)
+        XCTAssertEqual(resources["resources"] as? [String], ["js/main.js", "img/*"])
+    }
+
+    func testAFileListedTwiceForOnePageRunsOnce() throws {
+        try write(#"""
+            {"manifest_version":3,"name":"A","version":"1","content_scripts":[
+              {"matches":["http://*/*","https://*/*"],"all_frames":true,"js":["polyfill.js","functions.js","content.js"]},
+              {"matches":["https://getadblock.com/*"],"all_frames":true,"js":["polyfill.js","functions.js","site.js"]},
+              {"matches":["https://getadblock.com/*"],"run_at":"document_start","js":["polyfill.js","early.js"]},
+              {"matches":["https://*/*"],"world":"MAIN","js":["main.js"]}]}
+            """#, to: "manifest.json")
+        try ExtensionCompatibility.install(in: root, browserName: "Test")
+        let scripts = try XCTUnwrap(try manifest()["content_scripts"] as? [[String: Any]])
+        XCTAssertEqual(scripts[0]["js"] as? [String], ["_wek/globals.js", "polyfill.js", "functions.js", "content.js"])
+        XCTAssertEqual(scripts[1]["js"] as? [String], ["_wek/globals.js", "site.js"])
+        XCTAssertEqual(scripts[2]["js"] as? [String], ["_wek/globals.js", "polyfill.js", "early.js"], "An earlier run_at keeps its copy")
+        XCTAssertEqual(scripts[3]["js"] as? [String], ["main.js"], "The page's world has no extension API to fix")
+    }
+
+    func testPatternCoverage() {
+        typealias Pattern = ManifestFixes.Pattern
+        let all = Pattern("*://*/*")!
+        XCTAssertTrue(all.covers(Pattern("https://getadblock.com/*")!))
+        XCTAssertFalse(all.covers(Pattern("file:///*")!))
+        XCTAssertTrue(Pattern("https://*.x.com/*")!.covers(Pattern("https://a.x.com/b/*")!))
+        XCTAssertTrue(Pattern("https://*.x.com/*")!.covers(Pattern("https://x.com/*")!))
+        XCTAssertFalse(Pattern("https://x.com/a/*")!.covers(Pattern("https://x.com/*")!))
+        XCTAssertTrue(Pattern("https://x.com/a/*")!.covers(Pattern("https://x.com/a/b")!))
+        XCTAssertNil(Pattern("https://x.com"))
+        XCTAssertNil(Pattern("data:*"))
     }
 
     func testAnExistingWEKFolderFailsTheInstall() throws {

@@ -2,6 +2,7 @@
 // was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import AppKit
+import WebExtensionKit
 import WebKit
 
 /// A tab in the harness: one web view that records what loaded, for extensions' `tabs` API and for reports.
@@ -127,5 +128,9 @@ public final class HarnessTab: NSObject, WKWebExtensionTab, WKNavigationDelegate
     public func close(for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
         onClose?(self)
         completionHandler(nil)
+    }
+
+    public func detectWebpageLocale(for context: WKWebExtensionContext, completionHandler: @escaping (Locale?, (any Error)?) -> Void) {
+        Task { completionHandler(await Language.ofPage(in: webView), nil) }
     }
 }

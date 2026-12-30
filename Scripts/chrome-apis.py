@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL
 # was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-"""Builds Sources/WebExtensionHarness/Resources/ChromeAPIs.json from Google's `chrome-types` package (Apache-2.0),
+"""Builds Sources/WebExtensionKit/Resources/ChromeAPIs.json from Google's `chrome-types` package (Apache-2.0),
 which is generated from Chromium's API schemas.
 
     npm pack chrome-types && mkdir x && tar xzf chrome-types-*.tgz -C x
-    python3 -I Scripts/chrome-apis.py x/package/_all.d.ts > Sources/WebExtensionHarness/Resources/ChromeAPIs.json
+    python3 -I Scripts/chrome-apis.py x/package/_all.d.ts > Sources/WebExtensionKit/Resources/ChromeAPIs.json
 
 Each namespace lists its functions, events and properties (constants and enums), the permission it needs, and
 whether Chrome offers it to extensions on macOS. `wek apis` compares the browser against this list.

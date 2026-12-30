@@ -15,7 +15,9 @@
   const isBackground = inExtension && (typeof document === 'undefined' || location.pathname === '/_generated_background_page.html'
     || location.pathname === `/${backgroundPage}`);
   const where = isBackground ? 'background' : inExtension ? location.pathname : `content ${location.href.slice(0, 120)}`;
-  const text = value => String(value?.stack || value?.message || value).slice(0, 1500);
+  // WebKit's stacks leave out the message.
+  const text = value => String(value instanceof Error ? `${value.name}: ${value.message}\n${value.stack}` : value?.stack || value?.message || value)
+    .slice(0, 1500);
   const send = event => (inExtension
     ? api.runtime.sendNativeMessage('__APPLICATION_ID__', { where, ...event })
     : api.runtime.sendMessage({ __wekProbe: { where, ...event } })).catch(() => {});

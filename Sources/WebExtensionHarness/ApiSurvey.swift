@@ -2,10 +2,11 @@
 // was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import Foundation
+import WebExtensionKit
 
 /// The survey extension behind `wek apis`: one extension that asks for every permission Chrome has, and reports
 /// from its background, a page and a content script which of Chrome's API members exist and what harmless calls
-/// answer. The member list comes from `ChromeAPIs.json`, made by `Scripts/chrome-apis.py`.
+/// answer. The member list is WebExtensionKit's `ChromeAPIs`.
 public enum ApiSurvey {
     public static let contexts = ["background", "/popup.html", "content"]
 
@@ -34,14 +35,12 @@ public enum ApiSurvey {
 
     /// Chrome's namespaces that an extension can use on a Mac, with their members.
     static func chromeAPIs() throws -> [String: [String: Any]] {
-        guard let url = Bundle.module.url(forResource: "ChromeAPIs", withExtension: "json"),
-              let all = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: [String: Any]] else {
-            fatalError("ChromeAPIs.json is missing from the harness bundle")
-        }
-        return all.filter { name, entry in
-            entry["onMac"] as? Bool == true && !legacy.contains(name)
-                && ["functions", "events", "properties"].contains { !((entry[$0] as? [String]) ?? []).isEmpty }
-        }
+        ChromeAPIs.namespaces.values.filter { $0.onMac && !legacy.contains($0.name) && !$0.members.isEmpty }
+            .reduce(into: [:]) { result, namespace in
+                var entry: [String: Any] = ["functions": namespace.functions, "events": namespace.events, "properties": namespace.properties]
+                if let permission = namespace.permission { entry["permission"] = permission }
+                result[namespace.name] = entry
+            }
     }
 
     /// Manifest version 2 only, or Chrome apps: not what a Manifest 3 extension is measured against.

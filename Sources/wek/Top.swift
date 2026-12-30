@@ -31,6 +31,7 @@ struct Top {
 
     private static func check(_ entry: TopExtensions.Entry, seconds: Double) async -> Outcome {
         let harness = Harness(source: entry.id)
+        harness.expected = entry.expect ?? []
         var report: [String: Any]
         do {
             try await harness.prepare()

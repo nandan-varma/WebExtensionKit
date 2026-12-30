@@ -37,7 +37,7 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate {
     public private(set) var windows: [HarnessWindow] = []
 
     private let controller = WKWebExtensionController(configuration: .nonPersistent())
-    private let hostBridge = ExtensionHostBridge()
+    public let hostBridge = ExtensionHostBridge()
     private let started = ContinuousClock.now
     private var root: URL?
     private var popupWindow: NSWindow?
@@ -88,13 +88,19 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate {
         window.activate(tab)
         controller.didActivateTab(tab, previousActiveTab: nil)
         controller.didFocusWindow(window)
+        // A browser's new tab shows a page; an empty web view has no main frame for webNavigation to find.
+        await tab.load(URL(string: "about:blank")!)
     }
 
-    /// Loads the extension once WebKit's launch window has passed.
+    /// Loads the extension once WebKit's launch window has passed, and gives its background a moment to start, as
+    /// it would have long before anyone opened a page in a browser.
     public func load() async throws {
         guard let context else { preconditionFailure("prepare() first") }
         try await Task.sleep(until: started + Self.launchWindow)
         try controller.load(context)
+        guard webExtension?.hasBackgroundContent == true else { return }
+        try? await waitForEvents(of: "installed", count: 1, within: .seconds(6))
+        try await Task.sleep(for: .seconds(1))
     }
 
     // MARK: Driving
@@ -167,12 +173,24 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate {
             if let size = popupContent?.preferredContentSize { popup["size"] = "\(Int(size.width))x\(Int(size.height))" }
             report["popup"] = popup
         }
-        let failures = (report["manifestErrors"] as! [String]) + (report["contextErrors"] as! [String])
-            + events.filter { ["error", "rejection"].contains($0["kind"] as? String) }.map { "\($0["where"] ?? ""): \($0["message"] ?? "")" }
+        let errors = ((report["manifestErrors"] as! [String]) + (report["contextErrors"] as! [String])
+            + events.filter { ["error", "rejection"].contains($0["kind"] as? String) }.map { "\($0["where"] ?? ""): \($0["message"] ?? "")" })
+            .filter { failure in !expected.contains { failure.localizedCaseInsensitiveContains($0) } }
+        let failures = errors.filter { error in !Self.chromeErrors.contains { error.contains($0) } }
+        report["chromeErrors"] = errors.filter { error in Self.chromeErrors.contains { error.contains($0) } }
         report["ok"] = failures.isEmpty
         if let first = failures.first { report["firstError"] = String(first.prefix(300)) }
         return report
     }
+
+    /// Errors the extension raises because of where it runs rather than how WebKit runs it (no native app to talk
+    /// to, nobody signed in), as parts of their messages. The report doesn't count them.
+    public var expected: [String] = []
+
+    /// Errors Chrome raises in the same situation, which the report lists as `chromeErrors` instead of failures:
+    /// a message sent where nothing listens (a tab without the content script, a popup that isn't open) is rejected
+    /// in Chrome as well.
+    public static let chromeErrors = ["Could not establish connection. Receiving end does not exist."]
 
     public func unload() {
         if let context {
@@ -350,6 +368,13 @@ public final class Harness: NSObject, WKWebExtensionControllerDelegate {
         popupContent = content
         record(["kind": "popup"])
         completionHandler(nil)
+    }
+
+    public func webExtensionController(_ controller: WKWebExtensionController, connectUsing port: WKWebExtension.MessagePort,
+                                       for extensionContext: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
+        if hostBridge.handle(port: port, for: extensionContext, completionHandler: completionHandler) { return }
+        record(["kind": "nativePort", "application": port.applicationIdentifier ?? ""])
+        completionHandler(NSError(domain: "wek", code: 1, userInfo: [NSLocalizedDescriptionKey: "wek has no native hosts"]))
     }
 
     public func webExtensionController(_ controller: WKWebExtensionController, sendMessage message: Any,

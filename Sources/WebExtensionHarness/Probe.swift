@@ -42,9 +42,11 @@ public enum Probe {
         for case let url as URL in walker {
             switch url.lastPathComponent {
             case ExtensionCompatibility.workerName:
-                let loader = try String(contentsOf: url, encoding: .utf8)
-                    .replacingOccurrences(of: "\"\(compat)\", ", with: "\"\(compat)\", \"/\(path)\", ")
+                let original = try String(contentsOf: url, encoding: .utf8)
+                let loader = original
+                    .replacingOccurrences(of: "\"\(compat)\");\n", with: "\"\(compat)\", \"/\(path)\");\n")
                     .replacingOccurrences(of: "import \"\(compat)\";\n", with: "import \"\(compat)\";\nimport \"/\(path)\";\n")
+                precondition(loader != original, "The worker loader no longer loads \(compat) the way Probe expects")
                 try loader.write(to: url, atomically: true, encoding: .utf8)
             case let name where name.hasSuffix(".html") || name.hasSuffix(".htm"):
                 let tag = "<script src=\"\(compat)\"></script>"

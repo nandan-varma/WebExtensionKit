@@ -1,0 +1,153 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL
+// was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+import XCTest
+import WebExtensionHarness
+
+/// Where WebKit answers differently from Chrome, checked in WebKit with small extensions that report what they
+/// saw over the harness's probe channel (`wek.probe`).
+@MainActor
+final class ChromeBehaviorTests: XCTestCase {
+    private var root: URL!
+
+    override func setUp() async throws {
+        root = FileManager.default.temporaryDirectory.appending(component: "ChromeBehaviorTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() async throws {
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    private func loaded(manifest: String, files: [String: String]) async throws -> Harness {
+        for (path, text) in files.merging(["manifest.json": manifest], uniquingKeysWith: { $1 }) {
+            let url = root.appending(path: path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try text.write(to: url, atomically: true, encoding: .utf8)
+        }
+        let harness = Harness(source: root.path)
+        try await harness.prepare()
+        try await harness.load()
+        return harness
+    }
+
+    private func results(_ harness: Harness) -> [String: Any] {
+        harness.events.filter { $0["kind"] as? String == "result" }.reduce(into: [:]) { all, event in
+            for (key, value) in event where !["kind", "where"].contains(key) { all[key] = value }
+        }
+    }
+
+    private static let report = "const report = values => chrome.runtime.sendNativeMessage('wek.probe', { kind: 'result', ...values });\n"
+
+    func testMessagesAndPortsWithNoReceiverFailAsInChrome() async throws {
+        let harness = try await loaded(manifest: """
+            {"manifest_version":3,"name":"A","description":"d","version":"1","background":{"service_worker":"bg.js"},
+             "permissions":["tabs"],"host_permissions":["<all_urls>"],
+             "content_scripts":[{"matches":["https://example.test/*"],"js":["content.js"]}]}
+            """, files: [
+                "bg.js": "chrome.runtime.onMessage.addListener(message => (message === 'answer' ? Promise.resolve('yes') : undefined));",
+                "content.js": "chrome.runtime.onMessage.addListener((message, sender, reply) => { reply('from content'); });",
+                "page.html": "<html><head></head><body><script src=page.js></script></body></html>",
+                "page.js": Self.report + """
+                    const outcome = promise => promise.then(value => `resolved ${value}`, error => `rejected ${error.message}`);
+                    (async () => {
+                      const [content] = await chrome.tabs.query({ url: 'https://example.test/*' });
+                      const self = await chrome.tabs.getCurrent();
+                      report({
+                        silent: await outcome(chrome.runtime.sendMessage('silent')),
+                        answer: await outcome(chrome.runtime.sendMessage('answer')),
+                        content: await outcome(chrome.tabs.sendMessage(content.id, 'hi')),
+                        noContent: await outcome(chrome.tabs.sendMessage(self.id, 'hi')),
+                        keys: Object.keys(chrome.runtime).includes('sendMessage'),
+                      });
+                      chrome.runtime.sendMessage('silent', reply => report({ callbackError: String(chrome.runtime.lastError?.message), callbackReply: String(reply) }));
+                      const port = chrome.runtime.connect({ name: 'nobody' });
+                      port.onDisconnect.addListener(() => report({ port: String(chrome.runtime.lastError?.message) }));
+                    })();
+                    """,
+            ])
+        await harness.open(html: "<title>page</title>", baseURL: URL(string: "https://example.test/")!)
+        try await harness.openPage("page.html")
+        try await harness.waitForEvents(of: "result", count: 3, within: .seconds(10))
+        let results = results(harness)
+        XCTAssertEqual(results["silent"] as? String, "resolved undefined", "A receiver that sends no reply answers undefined")
+        XCTAssertEqual(results["answer"] as? String, "resolved yes")
+        XCTAssertEqual(results["content"] as? String, "resolved from content")
+        XCTAssertEqual(results["noContent"] as? String, "rejected Could not establish connection. Receiving end does not exist.")
+        XCTAssertEqual(results["keys"] as? Bool, true, "API members are own and enumerable, as in Chrome")
+        XCTAssertEqual(results["callbackError"] as? String, "undefined")
+        // WebKit prefixes the message of the native call that carries lastError.
+        XCTAssertEqual(results["port"] as? String,
+                       "Invalid call to runtime.sendNativeMessage(). Could not establish connection. Receiving end does not exist.")
+        XCTAssertEqual(harness.report()["contextErrors"] as? [String], [])
+        harness.unload()
+    }
+
+    func testImportingAMissingScriptKeepsTheStartupTurn() async throws {
+        let harness = try await loaded(manifest: """
+            {"manifest_version":3,"name":"A","description":"d","version":"1","background":{"service_worker":"bg.js"}}
+            """, files: [
+                "bg.js": Self.report + """
+                    let starting = true;
+                    (async () => { await null; starting = false; })();
+                    let failure = '';
+                    try { importScripts('/test.js'); } catch (error) { failure = error.name; }
+                    report({ failure, starting });
+                    """,
+            ])
+        try await harness.waitForEvents(of: "result", count: 1, within: .seconds(10))
+        let results = results(harness)
+        XCTAssertEqual(results["failure"] as? String, "NetworkError")
+        XCTAssertEqual(results["starting"] as? Bool, true, "Promise jobs wait for the script to finish, as in Chrome")
+        XCTAssertEqual(harness.report()["contextErrors"] as? [String], [])
+        harness.unload()
+    }
+
+    func testEnabledRulesetsUpdateAsASet() async throws {
+        let rule = #"[{"id":1,"priority":1,"action":{"type":"block"},"condition":{"urlFilter":"||ads.example.test"}}]"#
+        let harness = try await loaded(manifest: """
+            {"manifest_version":3,"name":"A","description":"d","version":"1","background":{"service_worker":"bg.js"},
+             "permissions":["declarativeNetRequest"],
+             "declarative_net_request":{"rule_resources":[{"id":"a","enabled":true,"path":"a.json"},{"id":"b","enabled":false,"path":"b.json"}]}}
+            """, files: [
+                "a.json": rule,
+                "b.json": rule,
+                "bg.js": Self.report + """
+                    const dnr = chrome.declarativeNetRequest;
+                    const outcome = promise => promise.then(() => 'ok', error => error.message);
+                    (async () => {
+                      const offAgain = await outcome(dnr.updateEnabledRulesets({ disableRulesetIds: ['b'] }));
+                      const onAgain = await outcome(dnr.updateEnabledRulesets({ enableRulesetIds: ['a'] }));
+                      const allOff = await outcome(dnr.updateEnabledRulesets({ disableRulesetIds: ['a', 'b'] }));
+                      const unknown = await outcome(dnr.updateEnabledRulesets({ disableRulesetIds: ['nope'] }));
+                      report({ offAgain, onAgain, allOff, unknown, enabled: (await dnr.getEnabledRulesets()).join() });
+                    })();
+                    """,
+            ])
+        try await harness.waitForEvents(of: "result", count: 1, within: .seconds(20))
+        let results = results(harness)
+        XCTAssertEqual(results["offAgain"] as? String, "ok", "Disabling a ruleset that is off changes nothing")
+        XCTAssertEqual(results["onAgain"] as? String, "ok")
+        XCTAssertEqual(results["allOff"] as? String, "ok")
+        XCTAssertNotEqual(results["unknown"] as? String, "ok", "Unknown ruleset IDs are rejected, as in Chrome")
+        XCTAssertEqual(results["enabled"] as? String, "")
+        harness.unload()
+    }
+
+    func testHostEventsReachListeners() async throws {
+        let harness = try await loaded(manifest: """
+            {"manifest_version":3,"name":"A","description":"d","version":"1","background":{"service_worker":"bg.js"},"permissions":["notifications"]}
+            """, files: [
+                "bg.js": Self.report + """
+                    chrome.notifications.onClicked.addListener(id => report({ clicked: id }));
+                    report({ listening: true });
+                    """,
+            ])
+        try await harness.waitForEvents(of: "result", count: 1, within: .seconds(10))
+        let context = try XCTUnwrap(harness.context)
+        harness.hostBridge.send("notifications.onClicked", arguments: ["n1"], to: context)
+        try await harness.waitForEvents(of: "result", count: 2, within: .seconds(10))
+        XCTAssertEqual(results(harness)["clicked"] as? String, "n1")
+        harness.unload()
+    }
+}

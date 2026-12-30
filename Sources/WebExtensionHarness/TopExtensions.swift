@@ -9,6 +9,8 @@ public enum TopExtensions {
     public struct Entry: Decodable, Sendable {
         public let name: String
         public let id: String
+        /// Errors that come from the test setup rather than WebKit (see `Harness.expected`).
+        public let expect: [String]?
     }
 
     public static let all: [Entry] = {
