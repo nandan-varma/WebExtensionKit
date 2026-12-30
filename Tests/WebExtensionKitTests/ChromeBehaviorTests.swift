@@ -103,6 +103,22 @@ final class ChromeBehaviorTests: XCTestCase {
         try harness.unload()
     }
 
+    func testPortsThatFailSetLastError() async throws {
+        let harness = try await loaded(manifest: """
+            {"manifest_version":3,"name":"A","description":"d","version":"1","background":{"service_worker":"bg.js"},"permissions":["nativeMessaging"]}
+            """, files: [
+                "bg.js": Self.report + """
+                    const port = chrome.runtime.connectNative('com.example.missing');
+                    port.onDisconnect.addListener(() => report({ native: String(chrome.runtime.lastError?.message) }));
+                    """,
+            ])
+        try await harness.waitForEvents(of: "result", count: 1, within: .seconds(10))
+        // WebKit prefixes the message of the native call that carries lastError.
+        XCTAssertEqual(results(harness)["native"] as? String,
+                       "Invalid call to runtime.sendNativeMessage(). Specified native messaging host not found.")
+        try harness.unload()
+    }
+
     func testEnabledRulesetsUpdateAsASet() async throws {
         let rule = #"[{"id":1,"priority":1,"action":{"type":"block"},"condition":{"urlFilter":"||ads.example.test"}}]"#
         let harness = try await loaded(manifest: """

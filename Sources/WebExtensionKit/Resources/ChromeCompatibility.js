@@ -101,26 +101,34 @@
   // parameters, and `then` shapes the reply.
   const host = (method, paramsOf = () => ({}), then = value => value) => (...args) =>
     settle(Promise.resolve().then(() => paramsOf(...withoutCallback(args))).then(params => hostCall(method, params)).then(then), callbackOf(args));
+  // Replaces or adds an API member. WebKit makes some members own, non-writable properties (runtime.connectNative),
+  // which plain assignment leaves unchanged without an error.
+  const define = (owner, name, value) =>
+    Object.defineProperty(owner, name, { value, writable: true, enumerable: true, configurable: true });
   // Adds what `target` lacks; never replaces what WebKit has.
   const fill = (target, values) => {
     if (!target) return;
     held.add(target);
     for (const [key, value] of Object.entries(values)) {
-      if (!(key in target)) target[key] = value;
+      if (!(key in target)) define(target, key, value);
     }
+  };
+  // The namespace `name` of `api`, made when WebKit has none.
+  const ensure = (owner, name) => {
+    if (!(name in owner)) define(owner, name, {});
+    return owner[name];
   };
   // A namespace Chrome shows only to extensions that declare `permission`.
   const namespace = (name, values, permission = name) => {
     if (!declared.has(permission)) return;
-    if (!(name in api)) api[name] = {};
-    fill(api[name], values);
+    fill(ensure(api, name), values);
   };
   // Replaces WebKit's `owner[name]` with `make(native)`, keeping the namespace object alive.
   const wrap = (owner, name, make) => {
     const native = owner?.[name];
     if (typeof native !== 'function') return;
     held.add(owner);
-    owner[name] = make(native.bind(owner));
+    define(owner, name, make(native.bind(owner)));
   };
 
   // MARK: Tab and window positions
@@ -162,8 +170,7 @@
   });
 
   // MARK: extension (Manifest 2)
-  if (!('extension' in api)) api.extension = {};
-  fill(api.extension, {
+  fill(ensure(api, 'extension'), {
     ViewType: { TAB: 'tab', POPUP: 'popup' },
     getURL: path => api.runtime.getURL(path),
     inIncognitoContext: false,
@@ -252,14 +259,14 @@
       const remove = target.removeListener.bind(target);
       const has = target.hasListener.bind(target);
       const sockets = new Set();
-      target.addListener = (listener, filter, ...rest) => {
+      define(target, 'addListener', (listener, filter, ...rest) => {
         if (!Array.isArray(filter?.urls) || !filter.urls.some(url => socketPattern.test(url))) return add(listener, filter, ...rest);
         const urls = filter.urls.filter(url => !socketPattern.test(url));
         if (urls.length === 0) { sockets.add(listener); return; }
         return add(listener, { ...filter, urls }, ...rest);
-      };
-      target.removeListener = listener => { sockets.delete(listener); return remove(listener); };
-      target.hasListener = listener => sockets.has(listener) || has(listener);
+      });
+      define(target, 'removeListener', listener => { sockets.delete(listener); return remove(listener); });
+      define(target, 'hasListener', listener => sockets.has(listener) || has(listener));
     }
   }
 
@@ -400,8 +407,7 @@
     getBadgeTextColor: (details = {}, ...rest) =>
       answer(badgeTextColors.get(details?.tabId ?? -1) ?? badgeTextColors.get(-1) ?? [255, 255, 255, 255])(...rest),
   });
-  if (manifest.commands && !('commands' in api)) api.commands = {};
-  fill(api.commands, {
+  fill(manifest.commands ? ensure(api, 'commands') : api.commands, {
     ...events('onCommand'),
     getAll: (...args) => answer(Object.entries(manifest.commands ?? {}).map(([name, info]) => ({
       name, description: info?.description ?? '', shortcut: info?.suggested_key?.mac ?? info?.suggested_key?.default ?? '',
@@ -577,10 +583,8 @@
   });
   for (const part of ['cpu', 'memory', 'display', 'storage']) {
     if (!declared.has(`system.${part}`)) continue;
-    if (!('system' in api)) api.system = {};
-    held.add(api.system);
-    if (!(part in api.system)) api.system[part] = {};
-    fill(api.system[part], { getInfo: host(`system.${part}.getInfo`) });
+    held.add(ensure(api, 'system'));
+    fill(ensure(api.system, part), { getInfo: host(`system.${part}.getInfo`) });
   }
   namespace('offscreen', {
     Reason: {
@@ -669,8 +673,7 @@
 
   // MARK: management (getSelf needs no permission)
   const optionsPage = manifest.options_ui?.page ?? manifest.options_page;
-  if (!('management' in api)) api.management = {};
-  fill(api.management, {
+  fill(ensure(api, 'management'), {
     ...hostEvents('management', 'onInstalled', 'onUninstalled', 'onEnabled', 'onDisabled'),
     getSelf: answer({
       id: api.runtime.id, name: manifest.name, shortName: manifest.short_name ?? manifest.name,

@@ -11,6 +11,7 @@
 // - Messages and ports to a context with no listener: Chrome fails them with "Could not establish connection.
 //   Receiving end does not exist.", which extensions use to tell whether their content script is in a tab; WebKit
 //   answers undefined and drops the port with no error.
+// - WebKit says why a port closed on port.error and never sets runtime.lastError, where Chrome says it.
 // - storage.managed is missing.
 (() => {
   const api = globalThis.chrome ?? globalThis.browser;
@@ -34,6 +35,10 @@
   }
 
   const callbackOf = args => (typeof args[args.length - 1] === 'function' ? args[args.length - 1] : null);
+  // Replaces or adds an API member. WebKit makes some members own, non-writable properties (runtime.connectNative),
+  // which plain assignment leaves unchanged without an error.
+  const define = (owner, name, value) =>
+    Object.defineProperty(owner, name, { value, writable: true, enumerable: true, configurable: true });
   // WebKit's runtime.lastError ignores JavaScript. Where native messaging reaches ExtensionHostBridge (extension
   // pages and the background), a callback that must see an error runs as the callback of a native call that fails
   // with it, so WebKit sets lastError to "Invalid call to runtime.sendNativeMessage(). <message>". Content scripts
@@ -90,11 +95,75 @@
       if (!callback) return Promise.reject(new Error(message));
       queueMicrotask(() => withLastError(message, callback));
     };
-    api.storage.managed = {
+    define(api.storage, 'managed', {
       get: answer({}), getBytesInUse: answer(0), getKeys: answer([]),
       set: readOnly('set'), remove: readOnly('remove'), clear: readOnly('clear'), setAccessLevel: readOnly('setAccessLevel'),
       onChanged: event(),
+    });
+  }
+
+  // Makes `target`'s listeners run through `wrap(listener)`, keeping removeListener and hasListener working with
+  // the extension's own functions.
+  const wrapListeners = (target, wrap, onAdd = () => {}, onRemove = () => {}) => {
+    const add = target.addListener.bind(target);
+    const remove = target.removeListener.bind(target);
+    const has = target.hasListener.bind(target);
+    const wrappers = new Map();
+    define(target, 'addListener', (listener, ...rest) => {
+      if (typeof listener !== 'function') return add(listener, ...rest);
+      if (wrappers.has(listener)) return;
+      const wrapper = wrap(listener);
+      wrappers.set(listener, wrapper);
+      onAdd();
+      return add(wrapper, ...rest);
+    });
+    define(target, 'removeListener', listener => {
+      const wrapper = wrappers.get(listener);
+      if (!wrapper) return remove(listener);
+      wrappers.delete(listener);
+      onRemove();
+      return remove(wrapper);
+    });
+    define(target, 'hasListener', listener => wrappers.has(listener) || has(listener));
+  };
+
+  // MARK: Ports
+  // WebKit says why a port closed on port.error, as Firefox does, and leaves runtime.lastError unset, which is where
+  // Chrome says it. runtime.connectNative can't be wrapped (it is a static binding property, like lastError), so the
+  // fix sits on the prototype all of WebKit's events share: a listener called with a port whose onDisconnect is the
+  // event it was added to runs with lastError set, without WebKit's "Invalid call to …(). " prefix.
+  const withoutCallPrefix = message => message.replace(/^Invalid call to [\w.]+\(\)\. /, '');
+  const eventPrototype = Object.getPrototypeOf(api.runtime.onMessage);
+  if (eventPrototype && typeof eventPrototype.addListener === 'function') {
+    const { addListener, removeListener, hasListener } = eventPrototype;
+    const wrappersByEvent = new WeakMap();
+    const wrappersOf = event => {
+      if (!wrappersByEvent.has(event)) wrappersByEvent.set(event, new Map());
+      return wrappersByEvent.get(event);
     };
+    define(eventPrototype, 'addListener', function (listener, ...rest) {
+      if (typeof listener !== 'function') return addListener.call(this, listener, ...rest);
+      const event = this;
+      const wrappers = wrappersOf(event);
+      if (wrappers.has(listener)) return;
+      const wrapper = (...values) => {
+        const port = values[0];
+        const message = values.length === 1 && port?.onDisconnect === event ? port.error?.message : undefined;
+        if (!message) return listener(...values);
+        withLastError(withoutCallPrefix(message), listener, port);
+      };
+      wrappers.set(listener, wrapper);
+      return addListener.call(this, wrapper, ...rest);
+    });
+    define(eventPrototype, 'removeListener', function (listener) {
+      const wrappers = wrappersOf(this);
+      const wrapper = wrappers.get(listener);
+      wrappers.delete(listener);
+      return removeListener.call(this, wrapper ?? listener);
+    });
+    define(eventPrototype, 'hasListener', function (listener) {
+      return wrappersOf(this).has(listener) || hasListener.call(this, listener);
+    });
   }
 
   // MARK: Receivers
@@ -126,45 +195,14 @@
 
   if (onMessage) {
     held.push(onMessage);
-    const wrapped = new WeakMap();
-    onMessage.addListener = (listener, ...rest) => {
-      if (typeof listener !== 'function') return nativeOnMessage.add(listener, ...rest);
-      if (wrapped.has(listener)) return;
-      const wrapper = (message, ...values) => (isProbe(message) ? undefined : listener(message, ...values));
-      wrapped.set(listener, wrapper);
-      listening.message += 1;
-      ensureResponder();
-      return nativeOnMessage.add(wrapper, ...rest);
-    };
-    onMessage.removeListener = listener => {
-      const wrapper = wrapped.get(listener);
-      if (!wrapper) return nativeOnMessage.remove(listener);
-      wrapped.delete(listener);
-      listening.message -= 1;
-      return nativeOnMessage.remove(wrapper);
-    };
-    onMessage.hasListener = listener => wrapped.has(listener) || nativeOnMessage.has(listener);
-    onMessage.hasListeners = () => listening.message > 0;
+    wrapListeners(onMessage, listener => (message, ...values) => (isProbe(message) ? undefined : listener(message, ...values)),
+      () => { listening.message += 1; ensureResponder(); }, () => { listening.message -= 1; });
+    define(onMessage, 'hasListeners', () => listening.message > 0);
   }
+  // runtime.onConnect listeners count as receivers for the probe.
   if (onConnect) {
     held.push(onConnect);
-    const add = onConnect.addListener.bind(onConnect);
-    const remove = onConnect.removeListener.bind(onConnect);
-    const has = onConnect.hasListener.bind(onConnect);
-    const counted = new Set();
-    onConnect.addListener = (listener, ...rest) => {
-      if (typeof listener === 'function' && !counted.has(listener)) {
-        counted.add(listener);
-        listening.connect += 1;
-        ensureResponder();
-      }
-      return add(listener, ...rest);
-    };
-    onConnect.removeListener = listener => {
-      if (counted.delete(listener)) listening.connect -= 1;
-      return remove(listener);
-    };
-    onConnect.hasListener = listener => has(listener);
+    wrapListeners(onConnect, listener => listener, () => { listening.connect += 1; ensureResponder(); }, () => { listening.connect -= 1; });
   }
 
   // Native senders, captured before they are wrapped: probes must never go through the wrappers.
@@ -206,7 +244,7 @@
   // A one-time message that WebKit answered with undefined fails as in Chrome when nothing received it.
   const wrapSendMessage = (owner, name, native, targetOf) => {
     if (!native) return;
-    owner[name] = (...args) => {
+    define(owner, name, (...args) => {
       const callback = callbackOf(args);
       const values = callback ? args.slice(0, -1) : args;
       const target = targetOf(values);
@@ -218,7 +256,7 @@
       });
       if (!callback) return result;
       result.then(reply => callback(reply), error => withLastError(error?.message ?? String(error), callback));
-    };
+    });
   };
   // runtime.sendMessage([extensionId], message, [options])
   wrapSendMessage(api.runtime, 'sendMessage', sendToExtension,
@@ -232,10 +270,10 @@
   // disconnects with lastError set; WebKit logs an error and drops the port without one.
   const wrapConnect = (owner, name, native, targetOf) => {
     if (!native) return;
-    owner[name] = (...args) => {
+    define(owner, name, (...args) => {
       const target = targetOf(args);
       return target ? openPort(args, native, target) : native(...args);
-    };
+    });
   };
   // runtime.connect([extensionId], [connectInfo])
   wrapConnect(api.runtime, 'connect', connectToExtension, args => extensionTarget(typeof args[0] === 'string' ? args : [undefined, ...args]));
@@ -280,7 +318,7 @@
         return;
       }
       real.onMessage.addListener(message => messages.dispatch(message, port));
-      real.onDisconnect.addListener(() => close(api.runtime.lastError?.message));
+      real.onDisconnect.addListener(closed => close(closed?.error?.message && withoutCallPrefix(closed.error.message)));
       for (const message of queue.splice(0)) real.postMessage(message);
     });
     return port;
